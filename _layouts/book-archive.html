@@ -303,7 +303,9 @@ body { background:var(--bg-deep); }
     let admin = false;
     const auth = await client.auth.getUser();
     admin = !auth.error && auth.data.user?.id === adminId;
-    const rows = checked(await client.from('posts').select('id,title,is_public,created_at,sort_order').eq('book_key', key).is('island_key', null));
+    let query = client.from('posts').select('id,title,is_public,created_at,sort_order').eq('book_key', key).is('island_key', null);
+    if (!admin) query = query.eq('is_public', true);
+    const rows = checked(await query);
     rows.sort((a,b) => (a.sort_order || Infinity) - (b.sort_order || Infinity) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
     const dynamic = [];
     if (rows.length) paper.querySelector('.empty')?.remove();
@@ -380,9 +382,8 @@ body { background:var(--bg-deep); }
       const next = session?.user?.id === adminId;
       if (next !== admin) {
         admin = next; generation++;
-        for (const item of dynamic) item.body.replaceChildren();
-        const current = dynamic.find(item => !item.panel.hidden);
-        if (current) setTimeout(() => current.tab.click(),0);
+        for (const item of dynamic) { item.body.replaceChildren(); item.tab.remove(); item.panel.remove(); }
+        setTimeout(() => location.reload(), 0);
       }
     });
   } catch (error) { notice.textContent = '중앙 기록실 연결 오류: ' + (error.message || String(error)); }
