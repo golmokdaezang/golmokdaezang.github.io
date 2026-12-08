@@ -29,3 +29,11 @@
   html[data-ui-page="os"] #taskbar,
   html[data-ui-page="os"] #work { zoom: .9; }
 }
+/* 입장 및 장소 이동 애니메이션 제목 축소 */
+@media (min-width: 1024px) {
+    .entrance-title,
+    .deck-title,
+    .map-title {
+        zoom: 0.9;
+    }
+}
