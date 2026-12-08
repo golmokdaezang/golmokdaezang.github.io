@@ -1,0 +1,31 @@
+/* Desktop UI scale. Scene geometry and hover hints are intentionally untouched. */
+@media (min-width: 1024px) {
+  .welcome, .login-card, .captain-profile, .about-wrap,
+  #cc-panel, #cc-toggle, #cc-privacy, .journal-paper,
+  .secret-bubble, .secret-choice, .marine-final-choice,
+  .desk-return, .editor-panel, .open-button,
+  .desk-title, .back-link, .magnifier-toggle, .ir-panel,
+  .gate-box, .captains-archive,
+  html[data-ui-page="secret"] .back, html[data-ui-page="secret"] .reveal,
+  html[data-ui-page="profile"] .topbar, html[data-ui-page="profile"] .container,
+  html[data-ui-page="archive"] .topbar, html[data-ui-page="archive"] .shell,
+  html[data-ui-page="record"] .wrap,
+  html[data-ui-page="admin"] main, html[data-ui-page="crew"] main {
+    zoom: .9;
+  }
+  /* Keep the full-width bar; shrink only its controls. */
+  .captain-topbar { height: 50px; }
+  .captain-topbar .captain-auth, .captain-topbar .captain-edit { zoom: .9; }
+  #community-cabin .cc-news, html[data-ui-page="cabin"] .marine-news-bar {
+    top: 7px; left: 50%; transform: translateX(-50%);
+    width: min(780px, calc(100% - 680px));
+    height: 36px; padding: 6px 11px; font-size: 12.6px;
+  }
+  html:not([data-ui-page="cabin"]) .marine-news-bar {
+    padding: 8px 11px; font-size: 12.6px; width: min(612px, 85vw);
+  }
+  /* Keep the desktop viewport itself at full height. */
+  html[data-ui-page="os"] #systemHeader,
+  html[data-ui-page="os"] #taskbar,
+  html[data-ui-page="os"] #work { zoom: .9; }
+}
