@@ -1,0 +1,25 @@
+#marine-mission-board{position:absolute;top:0;left:65%;width:min(420px,55vw);max-height:calc(100% - 64px);z-index:15;transform:translate(-50%,-100%);color:#355661;font:13px/1.55 "Galmuri11 Boot",monospace;pointer-events:none}
+#marine-mission-board .mm-paper{pointer-events:auto;display:flex;flex-direction:column;max-height:inherit;background:#e5e1ce;border:2px solid #3d5b60;box-shadow:4px 5px #243d4655}
+#marine-mission-board .mm-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 13px;background:#bacbc0;border-bottom:2px solid #526b68}
+#marine-mission-board .mm-title strong{font:20px "Pixel Operator Boot",monospace;letter-spacing:.5px}
+#marine-mission-board .mm-body{overflow:auto;padding:10px;min-height:0;max-height:calc(100vh - 190px)}
+#marine-mission-board .mm-group{margin-bottom:10px;background:#dbdfcf;border:1px solid #adbaa9;padding:6px}
+#marine-mission-board .mm-main{background:#f1ebd8;padding:10px;border:2px solid #a69b7c}
+#marine-mission-board h3{font:700 13px "Galmuri11 Boot",monospace;margin:0 0 8px;color:#355661}
+#marine-mission-board .mm-card{border-top:1px solid #aebaaa;padding:7px 0}
+#marine-mission-board .mm-row,#marine-mission-board .mm-step{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+#marine-mission-board .mm-row strong{flex:1;min-width:0}
+#marine-mission-board input[type=checkbox]{accent-color:#648779;flex:none}
+#marine-mission-board .mm-done{text-decoration:line-through;opacity:.75}
+#marine-mission-board .mm-progress{height:7px;background:#c6d0c2;margin:8px 0 2px}
+#marine-mission-board .mm-progress i{display:block;height:100%;background:#648b7e;transition:width .25s}
+#marine-mission-board .mm-empty,#marine-mission-board small,#marine-mission-board .mm-status{font-size:11px;color:#526c66;margin:5px 0}
+#marine-mission-board .mm-form{display:grid;gap:6px;background:#d0d9cd;padding:10px}
+#marine-mission-board .mm-form input,#marine-mission-board .mm-form select,#marine-mission-board .mm-form textarea{width:100%;box-sizing:border-box;font:12px "Galmuri11 Boot",monospace;background:#f1f0e4;border:1px solid #91a49a;padding:5px}
+#marine-mission-board button:not(.mm-rope){font:11px "Galmuri11 Boot",monospace;color:#355661;background:#d8e1d4;border:1px solid #829b90;min-height:24px;padding:3px 7px}
+#marine-mission-board .mm-rope{pointer-events:auto;position:absolute;top:100%;left:50%;width:40px;height:60px;transform:translateX(-50%);background:transparent;border:0;box-shadow:none;cursor:grab;touch-action:none;display:grid;place-items:start center;padding:0;user-select:none}
+#marine-mission-board .mm-rope:hover svg{transform:rotate(5deg);transform-origin:top center}
+#marine-mission-board .mm-rope.mm-grab{cursor:grabbing}
+#marine-mission-board .mm-rope.mm-grab svg{transform:none}
+@media(max-width:600px){#marine-mission-board{width:min(88vw,420px);left:50%}#marine-mission-board .mm-rope{left:68%}}
+@media(prefers-reduced-motion:reduce){#marine-mission-board{transition:none!important}}

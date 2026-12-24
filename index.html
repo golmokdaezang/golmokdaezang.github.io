@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html data-ui-page="os" lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MARINE OS | 골목대장의 기록보관소</title>
+<link rel="icon" href="/assets/images/favicon.png">
+<style>
+
+        :root {
+
+            --accent: #B64D42;
+            --window-bg: #17212B;
+            --window-text: #E3E8ED;
+            --titlebar-bg: #652F2D;
+
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+
+            margin: 0;
+            background: #101820;
+            color: #E3E8ED;
+
+            font: 14px/1.6
+                "Malgun Gothic",
+                "Noto Sans KR",
+                sans-serif;
+
+        }
+
+        button,
+        input,
+        select,
+        textarea {
+            font: inherit;
+        }
+
+        button {
+
+            cursor: pointer;
+            padding: 7px 12px;
+            border: 1px solid #687887;
+            border-radius: 2px;
+            background: #E8EDF2;
+            color: #233140;
+
+        }
+
+        button:hover {
+            filter: brightness(.92);
+        }
+
+        button:disabled {
+            opacity: .5;
+            cursor: default;
+        }
+
+        a {
+            color: inherit;
+        }
+
+        #gate {
+
+            min-height: 100dvh;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+
+        }
+
+        .gate-box {
+
+            width: min(650px, 100%);
+            background: #0C131B;
+            border: 1px solid #435466;
+            padding: 35px;
+
+        }
+
+        #gateLogo {
+
+            width: 180px;
+            margin: 0 auto 20px;
+
+        }
+
+        #gateLogo svg {
+            width: 100%;
+            height: auto;
+        }
+
+        .brand {
+
+            text-align: center;
+            font-size: 29px;
+            letter-spacing: 5px;
+            font-weight: bold;
+
+        }
+
+        .subtitle {
+
+            text-align: center;
+            color: #A5B5C5;
+            font-size: 13px;
+
+        }
+
+        .gate-divider {
+
+            border: 0;
+            border-top: 1px solid #344657;
+            margin: 25px 0;
+
+        }
+
+        #code {
+
+            display: block;
+            width: 100%;
+            margin: 9px 0 15px;
+            padding: 12px;
+            background: #19232E;
+            color: white;
+            border: 1px solid #657687;
+
+        }
+
+        #status {
+
+            margin-top: 15px;
+            color: #E1B2A7;
+
+        }
+
+        #logs {
+
+            margin-top: 20px;
+
+            font: 13px/1.9
+                D2Coding,
+                Consolas,
+                monospace;
+
+        }
+
+        .boot-line {
+
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+
+        }
+
+        .done {
+            color: #95C8A6;
+        }
+
+        #identity {
+
+            display: flex;
+            gap: 18px;
+            align-items: center;
+            border: 1px solid var(--accent);
+            margin-top: 20px;
+            padding: 15px;
+
+        }
+
+        #profileAvatar {
+
+            width: 80px;
+            height: 100px;
+            object-fit: cover;
+
+        }
+
+        #desktop {
+
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+
+        }
+
+        #systemHeader {
+
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-height: 62px;
+            padding: 10px 18px;
+            background: var(--titlebar-bg);
+            color: white;
+            border-bottom: 2px solid var(--accent);
+
+        }
+
+        #systemLogo {
+
+            width: 65px;
+            flex-shrink: 0;
+
+        }
+
+        #systemLogo svg {
+            width: 100%;
+        }
+
+        .system-title {
+
+            font-size: 17px;
+            font-weight: bold;
+            letter-spacing: 2px;
+
+        }
+
+        .small {
+            font-size: 12px;
+            opacity: .8;
+        }
+
+        .spacer {
+            flex: 1;
+        }
+
+        #systemIdentity {
+            text-align: right;
+        }
+
+        #work {
+
+            position: relative;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+
+        }
+
+        #taskbar {
+
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            min-height: 46px;
+            padding: 6px 10px;
+            background: #19232D;
+            color: white;
+            border-top: 2px solid var(--accent);
+
+        }
+
+        #taskbar button {
+
+            background: #304252;
+            border-color: #617487;
+            color: white;
+            white-space: nowrap;
+
+        }
+
+        #tasks {
+
+            display: flex;
+            flex: 1;
+            gap: 5px;
+            overflow-x: auto;
+
+        }
+
+        #unreadBadge {
+
+            display: inline-block;
+            background: #A8443F;
+            color: white;
+            min-width: 20px;
+            padding: 0 5px;
+            margin-left: 4px;
+            text-align: center;
+            font-size: 11px;
+
+        }
+
+        .record-card {
+
+            padding: 15px;
+            margin: 12px 0;
+            border: 1px solid #79889755;
+
+        }
+
+        .record-content {
+
+            margin-top: 16px;
+            overflow-wrap: anywhere;
+
+        }
+
+        .record-content img {
+            max-width: 100%;
+        }
+
+        .record-content pre {
+
+            overflow: auto;
+            padding: 12px;
+            background: #111820;
+            color: #E4EAF0;
+
+        }
+
+        .record-content table {
+            border-collapse: collapse;
+        }
+
+        .record-content td,
+        .record-content th {
+
+            padding: 7px;
+            border: 1px solid #778899;
+
+        }
+
+        .record-tools {
+
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+
+        }
+
+        .record-tools input,
+        .record-tools select {
+
+            padding: 8px;
+            max-width: 100%;
+
+        }
+
+        @media (max-width: 650px) {
+
+            .gate-box {
+                padding: 20px;
+            }
+
+            #systemHeader {
+
+                gap: 8px;
+                padding: 8px;
+
+            }
+
+            #systemLogo {
+                width: 42px;
+            }
+
+            .system-title {
+                font-size: 14px;
+            }
+
+            #taskbar {
+                flex-wrap: wrap;
+            }
+
+            #tasks {
+                min-width: 90px;
+            }
+
+        }
+
+    </style>
+<link rel="stylesheet" href="/assets/css/marine-ui.css">
+<link rel="stylesheet" href="/assets/css/marine-renewal.css?v=3">
+<link rel="preload" href="/assets/fonts/PixelOperator.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/assets/fonts/Galmuri11.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/css/marine-boot.css?v=7">
+<link rel="stylesheet" href="/assets/css/report-files.css">
+<link rel="stylesheet" href="/assets/css/marine-workstation.css?v=4">
+<link rel="stylesheet" href="/assets/css/marine-pets.css?v=5">
+<link rel="stylesheet" href="/assets/css/marine-missions.css?v=1">
+<link rel="stylesheet" href="/assets/css/marine-extras.css?v=6">
+<link rel="stylesheet" href="/assets/css/marine-pixel-font.css?v=1">
+</head>
+<body>
+<section id="boot-screen" aria-label="MARINE OS 시작 화면">
+  <div class="retro-boot-scene" aria-hidden="true">
+    <div id="boot-main-window" class="retro-main-window">
+      <div class="retro-titlebar"><span>MARINE OS</span><span class="retro-controls">▪ ▪</span></div>
+      <div class="retro-main-body">
+        <div class="retro-disk" aria-hidden="true"></div>
+        <div class="retro-main-copy"><h1>MARINE OS</h1><div id="boot-duty-status">출근 중...</div></div>
+        <div id="boot-main-progress" class="retro-meter retro-main-meter"><i></i></div>
+      </div>
+    </div>
+    <div id="boot-popup-layer" class="retro-popup-layer"></div>
+    <div class="retro-boot-footer">해군본부 중앙 기록국</div>
+  </div>
+  <button id="boot-skip" type="button" aria-label="부팅 애니메이션 건너뛰기"></button>
+  <div class="harbor-error-panel">
+    <p id="boot-status" role="status" aria-live="polite">출근 중...</p>
+    <button id="retry" type="button" hidden>다시 시도</button>
+  </div>
+</section>
+<script src="/assets/js/marine-boot.js?v=7"></script>
+<section id="desktop" hidden>
+  <header id="systemHeader">
+    <div><div class="system-title">MARINE OS</div><div id="departmentTop" class="small">해군본부 중앙 기록국</div></div>
+    <div class="spacer"></div>
+    <div id="systemIdentity"><div id="commanderTop">공개 열람</div><div id="rankTop" class="small">개인 블로그</div></div>
+  </header>
+  <main id="work" aria-label="MARINE OS 바탕화면"><div id="work-grid" aria-label="바탕화면 아이콘"></div><aside id="work-widgets"></aside><div id="work-menu" hidden></div></main>
+  <footer id="taskbar">
+    <button id="startMenu" aria-expanded="false">▦ 시작</button>
+    <button id="home" title="열린 창 최소화">바탕화면</button>
+    <button id="archiveButton">기록 열람</button>
+    <div id="tasks" aria-label="실행 중인 프로그램"></div>
+    <button id="closeAll" type="button" title="모든 창 닫기">모든 창 닫기</button>
+    <span id="clock" aria-label="현재 시간"></span>
+    <button id="loginButton">관리자 로그인</button>
+    <button id="exit" hidden>로그아웃</button>
+  </footer>
+</section>
+<script src="/assets/js/supabase-config.js?v=11"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.3.1/dist/purify.min.js"></script>
+<script src="/assets/js/marine-windows.js?v=4"></script>
+<script src="/assets/js/report-files.js?v=20261203"></script>
+<script src="/assets/js/marine-pets.js?v=7"></script>
+<script src="/assets/js/marine-missions.js?v=1"></script>
+<script src="/assets/js/marine-newspaper-data.js?v=1"></script>
+<script src="/assets/js/marine-extras.js?v=5"></script>
+<script src="/assets/js/marine-workstation.js?v=9"></script>
+</body>
+</html>

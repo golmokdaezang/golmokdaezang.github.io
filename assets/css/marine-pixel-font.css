@@ -1,0 +1,8 @@
+@font-face{font-family:"Marine Pixel Korean";src:url("../fonts/Galmuri11.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Marine Pixel Latin";src:url("../fonts/PixelOperator.ttf") format("truetype");font-display:swap}
+#desktop{--pfont:"Marine Pixel Korean","Marine Pixel Latin",monospace;--bodyfont:var(--pfont);--marine-font:var(--pfont);--ui-font:var(--pfont)}
+#desktop#desktop,#desktop#desktop :where(*),#desktop#desktop :where(*):before,#desktop#desktop :where(*):after{font-family:"Marine Pixel Korean","Marine Pixel Latin",monospace!important}
+#desktop#desktop :where(.system-title,.ws-id-title,.ws-personnel-head,.ws-search-wordmark,.mx-masthead h1,#clock,.mx-terminal-heading strong,.mx-terminal-prompt,.mx-terminal-typed,.mx-terminal-response,.mx-terminal-help-row code){font-family:"Marine Pixel Latin","Marine Pixel Korean",monospace!important}
+#desktop#desktop :where(.ws-personnel-info small,.ws-id-v3 small){letter-spacing:.15px!important}
+#desktop#desktop :where(input,textarea,select,button,option){font-family:"Marine Pixel Korean","Marine Pixel Latin",monospace!important}
+#desktop#desktop :where(.ws-document-paper){line-height:1.85}

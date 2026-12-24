@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html data-ui-page="admin" lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>⚓ 기존 기록 관리</title>
+    <link rel="stylesheet" href="/assets/css/marine-admin.css?v=2">
+<script defer src="/assets/js/marine-admin-theme.js?v=1"></script>
+<link rel="stylesheet" href="/assets/css/report-files.css">
+
+</head>
+<body class="marine-admin" data-app="admin">
+<main>
+    <header style="justify-content:flex-end"><a id="login" href="/login/">로그인</a><button id="logout" hidden>로그아웃</button></header>
+    <span class="app-kicker">RECORDS · 02</span><h1>기록물 관리</h1><p class="app-subtitle">기존 기록 관리</p>
+    <p id="status" role="status">로그인 확인 중...</p>
+    <section id="workspace" hidden>
+        <div class="actions">
+            <a href="/blog/write/">+ 새 기록 작성</a>
+            
+        </div>
+        <label for="search">제목 검색</label><input id="search" placeholder="검색할 제목">
+        <div class="columns">
+            <div><label for="book">폴더</label><select id="book"><option value="">전체 기록</option><option value="@map">기존 미분류</option></select></div>
+            <div><label for="visibility">공개 여부</label><select id="visibility"><option value="">전체 기록</option><option value="public">공개 기록</option><option value="private">비공개 기록</option><option value="trash">휴지통</option></select></div>
+        </div>
+        <div id="records"></div>
+    </section>
+</main>
+<script src="/assets/js/supabase-config.js?v=11"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.3.1/dist/purify.min.js"></script>
+<script src="/assets/js/report-files.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const ADMIN_UID = '6e6288e5-3612-4d2f-8d8b-fb08007d86a9';
+const client = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
+const status = message => $('status').textContent = message;
+function check(result) {
+    if (result.error) throw result.error;
+    return result.data;
+}
+function element(tag, text) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+}
+let books = [];
+let busy = false;
+async function act(fn) {
+    if (busy) return;
+    busy = true;
+    const buttons = [...document.querySelectorAll('#workspace button')];
+    buttons.forEach(b => b.disabled = true);
+    try { await fn(); } catch (e) { status('오류: ' + e.message); }
+    finally { busy = false; buttons.forEach(b => b.disabled = false); }
+}
+async function init() {
+    const { data } = await client.auth.getUser();
+    if (data.user?.id !== ADMIN_UID) {
+        status('관리자 로그인이 필요합니다.');
+        return;
+    }
+    $('login').hidden = true;
+    $('logout').hidden = false;
+    books = check(await client.from('books').select('*').is('archive_deleted_at',null).order('sort_order'));
+    await setup();
+    $('workspace').hidden = false;
+    status('관리자 인증 완료');
+    client.auth.onAuthStateChange((event, session) => {
+        if (session?.user.id !== ADMIN_UID) location.replace('/blog/');
+    });
+}
+$('logout').onclick = async () => {
+    try { check(await window.marineSignOut(client)); location.href = '/blog/'; }
+    catch (e) { status(e.message); }
+};
+
+let posts = [];
+async function setup() {
+    for (const book of books) {
+        const option = element('option', book.name);
+        option.value = book.slug;
+        $('book').append(option);
+    }
+    await load();
+}
+async function load() {
+    posts = check(await client.from('posts').select('*').order('created_at', {ascending: false}));
+    render();
+}
+function button(label, fn) {
+    const b = element('button', label);
+    b.onclick = () => act(fn);
+    return b;
+}
+function render() {
+    const root = $('records');
+    root.replaceChildren();
+    const q = $('search').value.trim().toLowerCase();
+    const book = $('book').value;
+    const visibility = $('visibility').value;
+    const rows = posts.filter(p => p.title.toLowerCase().includes(q) && (!book || (book === '@map' ? !!p.island_key : p.book_key === book)) && (visibility === 'trash' ? !!p.archive_deleted_at : !p.archive_deleted_at && (!visibility || p.is_public === (visibility === 'public'))));
+    if (!rows.length) root.textContent = '해당 기록이 없습니다.';
+    for (const p of rows) {
+        const card = element('article', '');
+        const name = p.island_key ? '기존 미분류 · '+p.island_key : (books.find(b => b.slug === p.book_key)?.name || p.book_key);
+        const actions = element('div', '');
+        actions.className = 'actions';
+        const rpc = async (action,value=null) => {
+            check(await client.rpc('marine_archive_action',{p_kind:'document',p_id:String(p.id),p_action:action,p_value:value}));
+            await load();
+            try { if(window.parent!==window)window.parent.dispatchEvent(new window.parent.Event('marine:records-changed')); } catch(_) {}
+        };
+        if(p.archive_deleted_at) actions.append(button('복원',async()=>{await rpc('restore');status('복원 완료')}));
+        else {
+            const sel=element('select','');const placeholder=element('option','이동할 폴더 선택');placeholder.value='';sel.append(placeholder);
+            for(const b of books){if(b.slug===p.book_key)continue;const o=element('option',b.name);o.value=b.slug;sel.append(o)}
+            actions.append(
+                button('수정',()=>{location.href='/blog/write/?id='+encodeURIComponent(p.id)}),
+                sel,button('이동',async()=>{if(!sel.value)throw Error('폴더를 선택하세요.');await rpc('move',sel.value);status('이동 완료')}),
+                button(p.is_public?'비공개':'공개',async()=>{if(!p.is_public&&!confirm('본문을 공개할까요?'))return;await rpc('visibility',String(!p.is_public));status('공개 설정 변경 완료')}),
+                button('휴지통으로 이동',async()=>{if(!confirm('휴지통으로 이동할까요? 본문과 첨부파일은 유지됩니다.'))return;await rpc('trash');status('휴지통 이동 완료')})
+            );
+        }
+        card.append(element('h3', p.title), element('p', name + ' · ' + (p.archive_deleted_at?'휴지통':p.is_public ? '공개' : '비공개') + ' · ' + new Date(p.created_at).toLocaleDateString('ko-KR')), actions);
+        root.append(card);
+    }
+}
+$('search').oninput = render;
+$('book').onchange = render;
+$('visibility').onchange = render;
+init().catch(e => status('오류: ' + e.message));
+</script>
+
+</body>
+</html>

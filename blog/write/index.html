@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html data-ui-page="admin" lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>문서 작성 · MARINE OS</title>
+    <link rel="stylesheet" href="/assets/css/marine-admin.css?v=2">
+<script defer src="/assets/js/marine-admin-theme.js?v=1"></script>
+<link rel="stylesheet" href="/assets/css/report-files.css">
+<style>
+#editor .report-expanded{grid-template-columns:minmax(0,1fr)}
+#editor .report-expanded #content,#editor .report-expanded #preview{min-height:max(75vh, calc((100% - 2px) * 1.414));box-sizing:border-box}
+#editor .report-expanded #content,#editor .report-expanded #preview{min-height:var(--report-page-height, 75vh)}
+#editor .report-expanded > [hidden]{display:none!important}
+#report-view-controls{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+
+#folder-path{font-size:13px;color:var(--ab-muted);overflow-wrap:anywhere;margin:5px 0 10px}
+#book-fields{padding:10px 12px;border:1px solid var(--ab-border);background:var(--ab-bg);margin-bottom:14px}
+#book-fields label{margin-top:0}
+</style>
+
+</head>
+<body class="marine-admin" data-app="write">
+<main>
+    <header style="justify-content:flex-end"><a id="back-records" href="/blog/admin/" style="margin-right:auto" hidden>← 목록으로 돌아가기</a><a id="login" href="/login/">로그인</a><button id="logout" hidden>로그아웃</button></header>
+    <h1>문서 작성</h1>
+    <p id="status" role="status">로그인 확인 중...</p>
+    <section id="workspace" hidden>
+        <form id="editor" hidden>
+            <div id="book-fields">
+                <label for="book">저장할 폴더</label>
+                <select id="book" required></select>
+                <p id="folder-path" aria-live="polite"></p>
+                <button type="button" id="open-folder" hidden>저장된 폴더 열기</button>
+            </div>
+            <label for="title">제목</label><input id="title" required maxlength="300">
+            <label>본문 작성 (Markdown)</label>
+            <div class="actions" id="toolbar"></div>
+            <div class="columns" id="report-editor-columns">
+                <div><label for="content">작성</label><textarea id="content"></textarea></div>
+                <div><label>실시간 미리보기</label><div class="preview" id="preview"></div></div>
+            </div>
+            <div id="report-view-controls"><button type="button" id="report-expand" aria-expanded="false">⛶ 크게 보기</button><button type="button" id="report-write-tab" hidden>작성</button><button type="button" id="report-preview-tab" hidden>실시간 미리보기</button></div>
+            <label>첨부파일</label><input id="report-files" type="file" multiple hidden style="display:none"><button type="button" id="report-drop">파일을 끌어다 놓거나 선택하세요 · 최대 20MB/파일</button><div id="report-list"></div><div class="actions" id="gallery-tools"><span>선택한 사진 배치 (선택 순서대로)</span><button type="button" data-gallery="slide">슬라이드</button><button type="button" data-gallery="collage">콜라주</button><button type="button" data-gallery="grid">그리드</button><button type="button" data-gallery="row">가로 나열</button></div>
+            <label><input type="checkbox" id="published"> 공개 문서 (선택하지 않으면 비공개)</label>
+            <button type="submit">문서 저장</button>
+            <a href="/blog/admin/">문서 관리</a>
+        </form>
+    </section>
+</main>
+<script src="/assets/js/supabase-config.js?v=11"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.3.1/dist/purify.min.js"></script>
+<script src="/assets/js/report-files.js?v=20261203"></script>
+<script>
+const $ = id => document.getElementById(id);
+const ADMIN_UID = '6e6288e5-3612-4d2f-8d8b-fb08007d86a9';
+const client = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_PUBLISHABLE_KEY);
+const status = message => $('status').textContent = message;
+function check(result) {
+    if (result.error) throw result.error;
+    return result.data;
+}
+function element(tag, text) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+}
+let books = [];
+let busy = false;
+async function act(fn) {
+    if (busy) return;
+    busy = true;
+    const buttons = [...document.querySelectorAll('#workspace button')];
+    buttons.forEach(b => b.disabled = true);
+    try { await fn(); } catch (e) { status('오류: ' + e.message); }
+    finally { busy = false; buttons.forEach(b => b.disabled = false); }
+}
+async function init() {
+    const { data } = await client.auth.getUser();
+    if (data.user?.id !== ADMIN_UID) {
+        status('관리자 로그인이 필요합니다.');
+        return;
+    }
+    $('login').hidden = true;
+    $('logout').hidden = false;
+    books = check(await client.from('books').select('*').is('archive_deleted_at',null).order('sort_order'));
+    await setup();
+    $('workspace').hidden = false;
+    status(books.length?'관리자 인증 완료':'기록보관소에서 먼저 폴더를 생성하세요.');
+    client.auth.onAuthStateChange((event, session) => {
+        if (session?.user.id !== ADMIN_UID) location.replace('/blog/');
+    });
+}
+$('logout').onclick = async () => {
+    try { check(await window.marineSignOut(client)); location.href = '/blog/'; }
+    catch (e) { status(e.message); }
+};
+
+const params = new URLSearchParams(location.search);
+let editing = params.get('id'), savedFolder='', baseline=null, loaded=false, legacy=null;
+$('back-records').hidden = !editing;
+function preview() {
+    const root = $('preview');
+    if (!window.marked || !window.DOMPurify) { root.textContent = $('content').value; return; }
+    root.innerHTML = DOMPurify.sanitize(marked.parse($('content').value), {USE_PROFILES: {html: true}});
+    files.preview(root);
+}
+const files = ReportFiles.editor(client,$('content'),preview,()=>editing,status);
+$('content').addEventListener('input', preview);
+for(const b of document.querySelectorAll('[data-gallery]')) b.onclick=()=>files.group(b.dataset.gallery);
+const importBox=document.createElement('details');importBox.innerHTML='<summary>네이버 블로그 글 가져오기</summary><p>원본 글을 복사한 뒤 아래 영역에 붙여넣으세요. 사진은 원본 파일을 첨부하는 것을 권장합니다.</p><div id="naver-paste" contenteditable="true" style="min-height:100px;border:1px solid #888;padding:12px" role="textbox" aria-label="블로그 본문 붙여넣기"></div><button type="button" id="naver-convert">Markdown으로 삽입</button>';$('toolbar').before(importBox);
+const paste=$('naver-paste');let copied='';paste.addEventListener('paste',e=>{e.preventDefault();copied=e.clipboardData.getData('text/html');paste.textContent=e.clipboardData.getData('text/plain');});paste.addEventListener('input',()=>{copied='';});
+function toMd(node){if(node.nodeType===3)return node.textContent;if(node.nodeType!==1)return '';const tag=node.tagName.toLowerCase(),v=[...node.childNodes].map(toMd).join('');if(['script','style','iframe'].includes(tag))return '';if(/^h[1-6]$/.test(tag))return '\n\n'+'#'.repeat(+tag[1])+' '+v.trim()+'\n\n';if(tag==='br')return '\n';if(['strong','b'].includes(tag))return '**'+v+'**';if(['em','i'].includes(tag))return '*'+v+'*';if(tag==='li')return '\n- '+v.trim();if(tag==='img'){const u=node.getAttribute('src')||'';return /^https?:\/\//i.test(u)?'\n!['+(node.alt||'사진').replace(/[\[\]]/g,'')+']('+encodeURI(u).replace(/\)/g,'%29')+')\n':'\n[사진 첨부 필요]\n';}if(tag==='a'){const u=node.getAttribute('href')||'';return /^https?:\/\//i.test(u)?'['+v+']('+encodeURI(u).replace(/\)/g,'%29')+')':v;}if(['table','blockquote','pre'].includes(tag))return '\n\n'+DOMPurify.sanitize(node.outerHTML,{USE_PROFILES:{html:true}})+'\n\n';if(['p','div','section','ul','ol'].includes(tag))return '\n\n'+v.trim()+'\n\n';return v;}
+$('naver-convert').onclick=()=>{const t=$('content');const md=copied?toMd(new DOMParser().parseFromString(DOMPurify.sanitize(copied,{USE_PROFILES:{html:true}}),'text/html').body):paste.textContent;if(!md.trim())return; t.setRangeText('\n\n'+md.trim()+'\n\n',t.selectionStart,t.selectionEnd,'end');preview();status('본문 변환 완료. 사진과 서식을 확인하세요.');};
+const tools = [
+    ['제목', '# 제목'], ['굵게', '**내용**'], ['기울임', '*내용*'],
+    ['목록', '- 항목'], ['코드', '```python\n코드\n```'],
+    ['표', '| 항목 | 내용 |\n| --- | --- |\n| 값 | 값 |'],
+    ['이미지 URL', '![설명](https://example.com/image.png)'], ['링크', '[링크](https://example.com)']
+];
+for (const [label, snippet] of tools) {
+    const b = element('button', label);
+    b.type = 'button';
+    b.onclick = () => {
+        const t = $('content');
+        t.setRangeText(snippet, t.selectionStart, t.selectionEnd, 'end');
+        t.focus(); preview();
+    };
+    $('toolbar').append(b);
+}
+function folderLabel(slug) {
+    try {
+        if(window.parent!==window && typeof window.parent.MarineFolderPath==="function"){
+            const path=window.parent.MarineFolderPath(slug);
+            if(path)return path;
+        }
+    } catch {}
+    return books.find(b=>b.slug===slug)?.name||'';
+}
+function showPath(){
+    const path=folderLabel($('book').value);
+    $('folder-path').textContent='기록보관소'+(path?' / '+path:' / '+(editing && !$('book').required?'미분류':'폴더 선택'));
+}
+function currentSnapshot(){
+    return JSON.stringify([$('title').value,$('content').value,$('book').value,$('published').checked,$('report-list').textContent,$('naver-paste').textContent]);
+}
+window.MarineEditorIsDirty=()=>loaded&&currentSnapshot()!==baseline;
+window.MarineEditorIsBusy=()=>busy;
+$('book').onchange=showPath;
+$('open-folder').onclick=()=>{
+    try{
+        if(window.parent!==window && typeof window.parent.MarineOpenSavedFolder==="function"){
+            window.parent.MarineOpenSavedFolder(savedFolder);return;
+        }
+    }catch{}
+    location.href='/';
+};
+async function setup() {
+    const empty=element('option','폴더를 선택하세요');empty.value='';$('book').append(empty);
+    for (const book of books) {
+        const option = element('option', folderLabel(book.slug)||book.name);
+        option.value = book.slug;
+        $('book').append(option);
+    }
+    if (editing) {
+        const post = check(await client.from('posts').select('*').eq('id', editing).is('archive_deleted_at',null).maybeSingle());
+        if (!post) throw new Error('삭제되었거나 접근할 수 없는 기록입니다. 관리자 목록에서 다시 선택하세요.');
+        const body = check(await client.from('post_contents').select('content').eq('post_id', editing).maybeSingle());
+        legacy={book_key:post.book_key,island_key:post.island_key,island_summary:post.island_summary,island_tag:post.island_tag};
+        $('title').value=post.title;
+        $('book').value=books.some(b=>b.slug===post.book_key)?post.book_key:'';
+        if(!$('book').value){empty.textContent='기존 미분류 유지 (또는 폴더 선택)';$('book').required=false}
+        $('content').value=body?.content??'';
+        $('published').checked=post.is_public;
+        await files.load(editing);
+        document.querySelector('h1').textContent='문서 수정';
+    } else {
+        const requested=params.get('folder');
+        if(books.some(b=>b.slug===requested))$('book').value=requested;
+    }
+    if(!editing&&!books.length){status('기록보관소에서 먼저 폴더를 생성하세요.');$('editor').querySelector('[type=submit]').disabled=true}
+    $('editor').hidden=false;
+    showPath();preview();baseline=currentSnapshot();loaded=true;
+}
+$('editor').onsubmit = e => {
+    e.preventDefault();
+    act(async () => {
+        const title = $('title').value.trim();
+        if (!title) throw new Error('제목을 입력하세요.');
+        const publish = $('published').checked;
+        if (publish && !confirm('본문을 모든 방문자에게 공개할까요?')) return;
+        const wasNew = !editing;
+        const folder=$('book').value;
+        if(folder&&!books.some(b=>b.slug===folder))throw new Error('저장할 폴더를 다시 선택하세요.');
+        if(!folder&&!editing)throw new Error('저장할 폴더를 선택하세요.');
+        if(!folder&&editing&&legacy?.book_key&&books.some(b=>b.slug===legacy.book_key))throw new Error('저장할 폴더를 선택하세요.');
+        // Legacy unfiled documents can still be edited without migrating them. Choosing a folder explicitly moves the document.
+        const data={title,is_public:false,updated_at:new Date().toISOString(),...(folder&&(!legacy||folder!==legacy.book_key)?{book_key:folder,island_key:null,island_summary:'',island_tag:''}:legacy||{})};
+        const content = $('content').value;
+        files.lock(true);
+        try {
+        if (editing) {
+            check(await client.from('posts').update(data).eq('id', editing).is('archive_deleted_at',null).select('id').single());
+        } else {
+            const row = check(await client.from('posts').insert(data).select('id').single());
+            editing = row.id;
+            history.replaceState(null, '', '?id=' + encodeURIComponent(editing));
+        }
+        await files.save(editing);
+        check(await client.from('post_contents').upsert({post_id: editing, content}));
+        await files.cleanup(editing);
+        if (publish) check(await client.from('posts').update({is_public: true}).eq('id', editing).is('archive_deleted_at',null).select('id').single());
+        const saved = check(await client.from('posts').select('updated_at').eq('id',editing).single());
+        const reward = await client.rpc('marine_record_post', {p_post_id:editing,p_new:wasNew,p_saved_at:saved.updated_at});
+        if(reward.error){ alert('게시글 저장 완료. 공적 점수 반영 실패: '+reward.error.message); }
+        // Visual-only reaction; no extra points, writes or private post data.
+        try {
+            if (window.parent !== window && window.parent.location.origin === location.origin) {
+                window.parent.dispatchEvent(new window.parent.CustomEvent('marine:activity', {detail:{kind:'report'}}));
+            } else {
+                sessionStorage.setItem('marine-pet-report-pending', '1');
+            }
+        } catch (_) {}
+        legacy={book_key:data.book_key,island_key:data.island_key,island_summary:data.island_summary,island_tag:data.island_tag};
+        savedFolder=folder;baseline=currentSnapshot();$('open-folder').hidden=false;
+        $('back-records').hidden=false;document.querySelector('h1').textContent='문서 수정';
+        status('문서 저장 완료');
+        try { if(window.parent!==window&&window.parent.location.origin===location.origin)
+            window.parent.dispatchEvent(new window.parent.CustomEvent('marine:records-changed'));
+        } catch (_) {}
+        } finally { files.lock(false); }
+    });
+};
+init().catch(e => status('오류: ' + e.message));
+</script>
+<script>
+(() => {
+ const grid=document.getElementById('report-editor-columns'), [write,preview]=grid.children;
+ const toggle=document.getElementById('report-expand'), wt=document.getElementById('report-write-tab'), pt=document.getElementById('report-preview-tab');
+ let expanded=false, mode='write';
+ function layout(){ if(expanded) grid.style.setProperty('--report-page-height', Math.round(grid.clientWidth*297/210)+'px'); }
+ function render(){grid.classList.toggle('report-expanded',expanded);write.hidden=expanded&&mode==='preview';preview.hidden=expanded&&mode==='write';wt.hidden=pt.hidden=!expanded;wt.setAttribute('aria-pressed',String(mode==='write'));pt.setAttribute('aria-pressed',String(mode==='preview'));toggle.textContent=expanded?'원래 크기로 돌아가기':'⛶ 크게 보기';toggle.setAttribute('aria-expanded',String(expanded));layout();}
+ toggle.addEventListener('click',()=>{expanded=!expanded;mode='write';render();if(expanded) grid.scrollIntoView({block:'start'});});
+ wt.addEventListener('click',()=>{mode='write';render();grid.scrollIntoView({block:'start'});});
+ pt.addEventListener('click',()=>{mode='preview';render();grid.scrollIntoView({block:'start'});});
+ if(window.ResizeObserver) new ResizeObserver(layout).observe(grid); else window.addEventListener('resize',layout);
+})();
+</script>
+</body>
+</html>

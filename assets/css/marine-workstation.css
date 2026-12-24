@@ -1,0 +1,228 @@
+/* Original MARINE OS workstation; colors match the four-popup boot. */
+#desktop{--wall:#416975;--ink:#263c46;--paper:#e2e3d8;--head:#bfcfc8;--edge:#203d49;--fill:#537984;--line:#aebfb5;--pfont:"Galmuri11 Boot",monospace;--bodyfont:Pretendard,"Malgun Gothic","Noto Sans KR",sans-serif;background:var(--wall);color:var(--ink);font:13px/1.5 var(--pfont)}
+#desktop #systemHeader{background:var(--head);color:var(--ink);border-bottom:2px solid var(--edge);box-shadow:none;padding:8px 14px;min-height:43px;gap:14px}
+#desktop #systemHeader>div:first-child{display:flex;align-items:center;gap:14px}
+#desktop #systemHeader .system-title{font:400 28px/1 "Pixel Operator Boot",monospace;letter-spacing:1px}
+#desktop #departmentTop,#desktop #commanderTop,#desktop #rankTop{color:var(--ink);opacity:1;font:12px var(--pfont)}
+#desktop #commanderTop:before,#desktop #rankTop{display:none}
+#desktop #work{background:repeating-linear-gradient(0deg,#172e340b 0 1px,transparent 1px 4px),var(--wall);isolation:isolate}
+#work-grid{position:absolute;inset:12px min(34%,330px) 12px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));grid-auto-rows:91px;align-content:start;gap:4px;overflow:auto;padding:5px;z-index:1}
+#work-grid .ws-icon{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;color:#e9efe7;background:transparent;border:1px solid transparent;border-radius:0;padding:5px;text-align:center;box-shadow:none;line-height:1.35;font-size:12px;touch-action:manipulation}
+#work-grid .ws-icon:hover,#work-grid .ws-icon.selected,#work-grid .ws-icon:focus-visible{background:#c5d8cc25;border:1px solid #bad1c08c}
+#work-grid .ws-icon.dragging{opacity:.45}
+#work-grid .ws-icon span:last-child{max-width:100%;overflow-wrap:anywhere}
+#desktop .ws-pixel{position:relative;display:inline-grid;place-items:center;flex:none;width:36px;height:36px;image-rendering:pixelated}
+#desktop .ws-pixel img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+#desktop .ws-pixel svg{width:100%;height:100%;shape-rendering:crispEdges}
+#desktop .ws-pixel.small-icon{width:22px;height:22px}
+#work-widgets{position:absolute;top:22px;right:20px;width:min(31%,300px);display:flex;flex-direction:column;gap:15px;z-index:2;pointer-events:none;max-height:calc(100% - 30px);overflow:auto;padding:0 4px 5px}
+#work-widgets>*{pointer-events:auto}
+#desktop .ws-widget{border:2px solid var(--edge);background:var(--paper);box-shadow:4px 4px #203d4966}
+#desktop .ws-widget-head{display:flex;align-items:center;justify-content:space-between;background:var(--head);border-bottom:1px solid var(--edge);padding:6px 9px;gap:6px;font-weight:bold}
+#desktop .ws-widget-head button{border:0;background:transparent;padding:0 3px}
+#desktop .ws-widget-body{padding:8px 10px;font:13px/1.6 var(--pfont)}
+#desktop .ws-sticky{background:#e9dfb7;color:#625b46;border:1px solid #a79b76;box-shadow:3px 3px #203d4950;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:88px}
+#desktop .ws-sticky .ws-sticky-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font:14px "Pixel Operator Boot",monospace}
+#desktop .ws-sticky button{font:11px var(--pfont);background:none;border:1px solid #b9ad82;padding:2px 5px;color:inherit}
+#desktop .ws-news-link{display:block;width:100%;border:0;border-bottom:1px solid #b9c6bc;text-align:left;background:none;padding:7px 0;color:var(--ink);font-size:12px;white-space:normal}
+#desktop .ws-news-link:last-child{border-bottom:0}
+#desktop #taskbar{background:#c5d1c7;color:var(--ink);border-top:2px solid var(--edge);box-shadow:none;min-height:40px;padding:4px 7px;gap:5px}
+#desktop #taskbar button{background:#e2e3d8;color:var(--ink);border:1px solid #78918f;box-shadow:1px 1px #78918f;border-radius:0;padding:3px 7px;min-height:27px;font:12px var(--pfont)}
+#desktop #taskbar button:before{display:none!important}
+#desktop #taskbar .mw-task.mw-active{background:#a6bdb5;box-shadow:inset 1px 1px #78918f;color:var(--ink)}
+#desktop #taskbar #clock{color:var(--ink);font:13px "Pixel Operator Boot",monospace;border:none}
+#work-menu,#desktop .ws-context{position:absolute;z-index:99999;bottom:5px;left:7px;width:210px;background:var(--paper);border:2px solid var(--edge);box-shadow:4px 4px #203d4980;padding:4px}
+#desktop .ws-context{bottom:auto;width:190px}
+#work-menu button,#desktop .ws-context button{display:flex;align-items:center;gap:9px;width:100%;border:0;text-align:left;background:none;color:var(--ink);padding:8px;border-radius:0}
+#work-menu button:hover,#desktop .ws-context button:hover{background:#bfcfc8}
+#desktop .mw-window,#desktop .mw-window.mw-active{--ui-background:var(--paper);--ui-surface:#e8ebe0;--ui-text:var(--ink);--ui-muted:#617a78;--ui-border:#aebfb5;--ui-hover:#becfc7;border:2px solid var(--edge);border-radius:0;box-shadow:5px 5px #203d4966;background:var(--paper);color:var(--ink)}
+#desktop .mw-titlebar{background:var(--head);color:var(--ink);border-bottom:2px solid var(--edge);min-height:35px;height:35px}
+#desktop .mw-title{font:13px var(--pfont);font-weight:bold;letter-spacing:0}
+#desktop .mw-controls button{border:0!important;background:none!important;box-shadow:none;color:var(--ink)!important;border-radius:0;font-family:monospace}
+#desktop .mw-controls button:hover{background:#dce3da!important}
+#desktop .mw-content{padding:14px;background:var(--paper);font:13px/1.6 var(--pfont);overflow:auto}
+#desktop .mw-content:has(>iframe),#desktop .mw-content:has(>.ws-explorer){padding:0}
+#desktop .mw-content button:not(.ws-post),#desktop .mw-content input,#desktop .mw-content textarea,#desktop .mw-content select{border-radius:0;font:inherit;color:var(--ink)}
+#desktop .mw-content button:not(.ws-post){background:#d9e1d6;border:1px solid #8ca39e;padding:5px 9px;box-shadow:none}
+#desktop .mw-content button:not(.ws-post):hover{background:#bdcfc5}
+#desktop .mw-content input,#desktop .mw-content textarea,#desktop .mw-content select{background:#f0f1e8;padding:7px;border:1px solid #9db1a9;max-width:100%}
+#desktop .ws-explorer{min-height:100%;display:flex;flex-direction:column}
+#desktop .ws-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:8px;border-bottom:1px solid var(--line);background:#e0e4d8}
+#desktop .ws-toolbar button{display:flex;align-items:center;gap:5px}
+#desktop .ws-toolbar input{margin-left:auto;width:min(190px,100%);min-width:100px}
+#desktop .ws-explorer-grid{flex:1;display:grid;grid-template-columns:154px minmax(180px,1fr) minmax(240px,1.55fr);min-height:310px}
+#desktop .ws-sidebar{background:#d7e0d4;border-right:1px solid var(--line);padding:8px}
+#desktop .ws-mini-card{text-align:center;padding:8px 0 14px;border-bottom:1px solid var(--line);margin-bottom:10px}
+#desktop .ws-mini-card .ws-pixel{width:49px;height:49px;display:grid;margin:0 auto 7px;background:#c3d0c7;border:1px solid #9bafa6;padding:7px}
+#desktop .ws-mini-card small{display:block;color:#617a78;margin-top:5px}
+#desktop .ws-sidebar .ws-folder{display:flex;align-items:center;gap:5px;text-align:left;border:0;background:none;width:100%;padding:7px 4px;white-space:normal;overflow-wrap:anywhere}
+#desktop .ws-sidebar .ws-folder.selected{background:#bdcec5}
+#desktop .ws-list{background:#e8ebe0;border-right:1px solid var(--line);min-width:0}
+#desktop .ws-list h2{font:16px var(--pfont);font-weight:bold;margin:12px 10px}
+#desktop .ws-post{display:flex;gap:8px;align-items:center;padding:11px 10px;border:0;border-bottom:1px solid #c8d3ca;background:#e8ebe0;width:100%;text-align:left;color:var(--ink);box-shadow:none}
+#desktop .ws-post:hover,#desktop .ws-post.selected{background:#bfd2ca;filter:none}
+#desktop .ws-post>span:last-child{min-width:0;overflow-wrap:anywhere}
+#desktop .ws-post small{display:block;color:#657c77;margin-top:5px;font-size:11px}
+#desktop .ws-reader{padding:18px;background:#f1f1e8;min-width:0;color:#263c46;font:15px/1.8 var(--bodyfont);overflow-wrap:anywhere}
+#desktop .ws-reader h2{font:700 23px/1.35 var(--bodyfont);margin:0 0 10px;word-break:keep-all}
+#desktop .ws-reader .ws-meta{color:#71857e;font:12px var(--pfont);border-bottom:1px solid #becbc1;padding-bottom:12px;margin-bottom:15px}
+#desktop .ws-reader img{max-width:100%;height:auto}
+#desktop .ws-reader pre,#desktop .ws-reader table{max-width:100%;overflow:auto;display:block}
+#desktop .ws-reader a{color:#315f76}
+#desktop .ws-window-foot{display:flex;justify-content:space-between;padding:4px 9px;background:#d5ddd1;border-top:1px solid var(--line);font-size:11px;color:#617a78}
+#desktop .ws-id{width:min(100%,340px);aspect-ratio:85.6/54;min-height:185px;background:#e2e3d8;border:1px solid #93a9a3;border-radius:7px;padding:13px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:2px 3px #b4c3b9;margin:0 auto;color:var(--ink)}
+#desktop .ws-id-head{font:bold 20px "Pixel Operator Boot",monospace;border-bottom:1px solid #a9bab0;padding-bottom:5px}
+#desktop .ws-id-body{display:flex;gap:18px;align-items:center}
+#desktop .ws-id-photo{width:65px;height:75px;background:#c3d0c7;border:1px solid #8ca29b;display:grid;place-items:center}
+#desktop .ws-id p{margin:3px 0;font-size:17px}
+#desktop .ws-id small{font-size:10px;color:#647e78}
+#desktop .ws-id-line{height:4px;background:#527984}
+#desktop .ws-cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#desktop .ws-calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+#desktop .ws-calendar>*{padding:8px 2px;min-height:30px;background:#eef0e5}
+#desktop .ws-calendar .today{background:#789fa1;color:#f1f5e9}
+#desktop .ws-calendar .has-post{border-bottom:3px solid #ad9665}
+#desktop .ws-form{display:grid;gap:9px}
+#desktop .ws-form label{display:grid;gap:4px}
+#desktop .ws-form textarea{min-height:80px;resize:vertical;width:100%}
+#desktop .ws-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+#desktop .ws-status{color:#5b7673;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 var(--pfont)}
+#desktop .ws-search-head{text-align:center;padding:18px 0;font:28px "Pixel Operator Boot",monospace;color:var(--fill)}
+#desktop .ws-search-results{display:grid;gap:10px;padding:12px 0}
+#desktop .ws-result{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#desktop .ws-result h3{color:#365f78;font-size:15px;margin:0 0 5px}
+#desktop .ws-trash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:9px}
+#desktop .ws-trash-grid button{display:grid;place-items:center;text-align:center;gap:8px;white-space:normal}
+@media(max-width:950px){#desktop .ws-explorer-grid{grid-template-columns:132px minmax(0,1fr)}#desktop .ws-reader{grid-column:1/-1;border-top:1px solid var(--line);min-height:200px}}
+@media(max-width:600px){#desktop #systemHeader{padding:7px 9px}#desktop #systemHeader .system-title{font-size:22px}#desktop #departmentTop{font-size:10px}#desktop #systemIdentity{display:none}#work-grid{inset:6px 6px 45% 6px;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));grid-auto-rows:76px;gap:2px}#work-widgets{top:auto;bottom:7px;left:10px;right:10px;width:auto;max-height:40%;gap:8px}#desktop .ws-explorer-grid{grid-template-columns:96px minmax(0,1fr)}#desktop .ws-sidebar{padding:4px}#desktop .ws-mini-card{font-size:11px;padding:4px 0 7px}#desktop .ws-sidebar .ws-folder{font-size:11px}#desktop .ws-reader{padding:12px}#desktop .ws-toolbar{gap:4px}#desktop .ws-toolbar button{padding:4px;font-size:11px}#desktop .ws-toolbar input{margin-left:0;flex:1}#desktop #taskbar #archiveButton{display:none}#desktop #taskbar button{font-size:10px;padding:3px 5px}}
+#desktop .ws-sidebar button.ws-folder{background:transparent;border:0;padding:7px 4px;box-shadow:none}
+#desktop .ws-sidebar button.ws-folder.selected,#desktop .ws-sidebar button.ws-folder:hover{background:#bdcec5}
+#desktop .ws-sidebar .ws-folder .small-icon{width:20px;height:20px}
+#desktop .ws-news-link:hover{background:#c4d5cb}
+#desktop .ws-calendar button{padding:3px!important;min-height:30px}
+#desktop .ws-reader .ws-status{display:block;margin-bottom:6px}
+#desktop .ws-form>div.ws-form{border:1px solid var(--line);padding:10px}
+/* v2: single-purpose folder, document and newspaper windows, large pinned calendar. */
+#desktop{font-size:14px}
+#desktop #work-grid{right:min(37%,375px);grid-template-columns:repeat(auto-fill,minmax(91px,1fr));grid-auto-rows:91px}
+#desktop #work-widgets{width:min(35%,355px);right:19px;top:17px;gap:12px}
+#desktop .ws-sticky{font:14px/1.65 var(--bodyfont);min-height:95px;max-height:220px;overflow:auto}
+#desktop .ws-sticky .ws-sticky-head{font:16px "Pixel Operator Boot",monospace;letter-spacing:.4px}
+#desktop .ws-sticky button{font:12px var(--pfont)}
+#desktop .ws-add-memo{border:1px solid #819a92!important;background:#dce4d8!important;padding:3px 6px!important;font:11px var(--pfont)}
+#desktop .ws-calendar-widget .ws-widget-head{min-height:32px}
+#desktop .ws-calendar-widget .ws-widget-body{padding:10px 11px 8px}
+#desktop .ws-cal-head{font-size:15px;margin-bottom:8px}
+#desktop .ws-calendar{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+#desktop .ws-calendar .ws-weekday{font:12px var(--pfont);background:none;padding:5px 0;min-height:0}
+#desktop .ws-calendar .ws-day{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;position:relative;min-width:0;min-height:35px;aspect-ratio:1.1;padding:5px 1px!important;border:1px solid #b9c9be;background:#edf0e5;color:#304d53;box-shadow:none;font:13px var(--pfont);line-height:1}
+#desktop .ws-calendar .ws-day.empty{background:#dbe2d6;border:1px solid transparent}
+#desktop .ws-calendar .ws-day.chosen{outline:2px solid #527984;outline-offset:-2px;background:#c3d5cc}
+#desktop .ws-calendar .ws-day.today{background:#6d9295;color:#f0f2e8}
+#desktop .ws-calendar .sunday:not(.today){color:#9c665e}
+#desktop .ws-calendar .saturday:not(.today){color:#527984}
+#desktop .ws-calendar .ws-dot{font:9px/1 monospace;color:#a18851}
+#desktop .ws-calendar .ws-dot.event{color:#537984}
+#desktop .ws-calendar-detail{border-top:1px solid var(--line);padding-top:8px;margin-top:10px;display:grid;gap:5px;font:12px/1.5 var(--bodyfont)}
+#desktop .ws-calendar-detail strong{font:13px var(--pfont);font-weight:bold}
+#desktop .ws-calendar-detail p{margin:2px 0}
+#desktop .ws-calendar-detail .ws-date-record{border:0!important;background:none!important;text-align:left;padding:3px 0!important}
+#desktop .ws-event-row{display:flex;align-items:center;justify-content:space-between;gap:5px;overflow-wrap:anywhere}
+#desktop .ws-calendar-detail label{display:grid;gap:5px}
+#desktop .mw-content:has(>.ws-file-explorer),#desktop .mw-content:has(>.ws-document),#desktop .mw-content:has(>.ws-browser-chrome){padding:0}
+#desktop .ws-file-explorer{display:flex;flex-direction:column;min-height:100%;background:#edf0e6;color:var(--ink)}
+#desktop .ws-file-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;background:#dde2d7;border-bottom:1px solid var(--line);font:13px var(--pfont)}
+#desktop .ws-file-toolbar button{min-height:29px}
+#desktop .ws-file-toolbar input{margin-left:auto;min-width:95px;width:min(185px,100%);font:13px var(--bodyfont)}
+#desktop .ws-pathbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-height:36px;padding:6px 9px;background:#e4e9df;border-bottom:1px solid #aab9b0;font:13px var(--pfont);overflow-wrap:anywhere}
+#desktop .ws-pathbar button{border:0!important;background:transparent!important;box-shadow:none;padding:2px 4px!important;min-height:22px}
+#desktop .ws-pathbar button:hover{background:#c4d4ca!important}
+#desktop .ws-path-sep{color:#718a84}
+#desktop .ws-file-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));grid-auto-rows:minmax(105px,auto);align-content:start;gap:8px;padding:15px;flex:1;min-height:280px}
+#desktop .ws-file-grid .ws-file,#desktop .ws-recycle-list .ws-file{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;gap:6px;border:1px solid transparent!important;background:none!important;color:var(--ink);padding:8px 5px!important;border-radius:0;box-shadow:none;min-width:0}
+#desktop .ws-file-grid .ws-file:hover,#desktop .ws-file-grid .ws-file.selected,#desktop .ws-recycle-list .ws-file:hover,#desktop .ws-recycle-list .ws-file.selected{background:#c1d3ca!important;border-color:#97aea5!important}
+#desktop .ws-file .ws-pixel{width:48px;height:48px}
+#desktop .ws-file-name{font:13px/1.4 var(--pfont);max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+#desktop .ws-file-meta{font:11px/1.3 var(--bodyfont);color:#617a78}
+#desktop .ws-file-grid.list-mode,#desktop .ws-recycle-list{display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:8px;flex:1;min-height:240px}
+#desktop .ws-file-grid.list-mode .ws-file,#desktop .ws-recycle-list .ws-file{display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto auto;gap:2px 9px;text-align:left;border-bottom:1px solid #cbd5ca!important;align-items:center;padding:9px 7px!important}
+#desktop .ws-file-grid.list-mode .ws-file .ws-pixel,#desktop .ws-recycle-list .ws-file .ws-pixel{grid-row:1/3;width:30px;height:30px}
+#desktop .ws-file-grid.list-mode .ws-file-meta,#desktop .ws-recycle-list .ws-file-meta{grid-column:2}
+#desktop .ws-document{background:#e7eae0;min-height:100%;display:flex;flex-direction:column}
+#desktop .ws-document-paper{width:min(100%,740px);margin:0 auto;padding:clamp(22px,4vw,42px);background:#f3f3ea;min-height:100%;flex:1;font:16px/1.85 var(--bodyfont);color:#263c46;overflow-wrap:anywhere}
+#desktop .ws-document-paper h1{font:700 clamp(22px,3vw,30px)/1.4 var(--bodyfont);margin:0 0 12px;word-break:keep-all}
+#desktop .ws-document-paper .ws-meta{font:12px var(--pfont);color:#738780;border-bottom:1px solid var(--line);padding-bottom:13px;margin-bottom:23px}
+#desktop .ws-document-content img{display:block;max-width:100%;height:auto;margin:12px 0;object-fit:contain}
+#desktop .ws-document-content pre,#desktop .ws-document-content table{display:block;max-width:100%;overflow:auto}
+#desktop .ws-document-content h2,#desktop .ws-document-content h3{font-family:var(--bodyfont);margin-top:1.35em}
+#desktop .ws-document-content a{color:#315f76}
+#desktop .ws-newspaper{background:#f0eee0;border:1px solid #b7baa8;color:#273b3d;padding:18px 17px;min-height:100%;font:14px/1.6 var(--bodyfont)}
+#desktop .ws-news-masthead{text-align:center;border-bottom:3px double #687e79;padding:4px 0 14px}
+#desktop .ws-news-kicker{font:11px var(--pfont);color:#546d68}
+#desktop .ws-news-masthead h1{font:400 clamp(32px,7vw,52px)/1 "Pixel Operator Boot",monospace;letter-spacing:1px;margin:11px 0 8px;color:#294c54}
+#desktop .ws-news-subtitle{font:12px var(--pfont);letter-spacing:.3px;color:#60736a}
+#desktop .ws-news-story{padding:17px 3px 15px;border-bottom:1px solid #9aaca0;display:grid;gap:8px}
+#desktop .ws-news-story small{font:11px var(--pfont);color:#6d8178}
+#desktop .ws-newspaper button.ws-headline{border:0!important;background:none!important;text-align:left;box-shadow:none;padding:0!important;font:700 19px/1.45 var(--bodyfont)!important;word-break:keep-all}
+#desktop .ws-newspaper .lead button.ws-headline{font-size:26px!important}
+#desktop .ws-newspaper button.ws-news-read{background:none!important;border:0!important;text-align:left;padding:2px 0!important;color:#527984;font:12px var(--pfont)}
+#desktop .ws-browser-chrome{background:#dbe3d8;border-bottom:2px solid var(--edge);padding:7px 8px 8px}
+#desktop .ws-browser-tab{display:flex;align-items:center;gap:8px;border:1px solid #a4b9ad;background:#edf1e6;width:min(205px,70%);padding:5px 7px;font:12px var(--pfont)}
+#desktop .ws-browser-tab-x{margin-left:auto;color:#879d93}
+#desktop .ws-browser-nav{display:flex;align-items:center;gap:4px;margin-top:6px}
+#desktop .ws-browser-nav button{min-width:24px;padding:3px 5px!important}
+#desktop .ws-browser-nav input{font:12px "Pixel Operator Boot",monospace!important;min-width:0;flex:1}
+#desktop .ws-browser-page{min-height:400px;padding:clamp(16px,4vw,32px);background:#f1f1e8}
+#desktop .ws-search-head{padding:33px 0 22px}
+#desktop .ws-search-brand{display:flex;align-items:center;justify-content:center;gap:12px}
+#desktop .ws-search-brand .ws-pixel{width:47px;height:47px}
+#desktop .ws-search-wordmark{font:42px "Pixel Operator Boot",monospace;letter-spacing:2px}
+#desktop .ws-search-head small{display:block;font:12px var(--pfont);letter-spacing:5px}
+#desktop .ws-search-form{display:flex;gap:6px;justify-content:center;margin:auto;max-width:420px}
+#desktop .ws-search-form input{flex:1;min-width:0;font:15px var(--bodyfont)!important}
+#desktop .ws-browser-page.has-results .ws-search-head{padding:5px 0 14px;text-align:left}
+#desktop .ws-browser-page.has-results .ws-search-brand{justify-content:flex-start}
+#desktop .ws-browser-page.has-results .ws-search-wordmark{font-size:27px}
+#desktop .ws-browser-page.has-results .ws-search-brand .ws-pixel{width:27px;height:27px}
+#desktop .ws-browser-page.has-results .ws-search-head small{display:none}
+#desktop .ws-search-results{font:14px/1.65 var(--bodyfont)}
+#desktop .ws-result-url{font:11px var(--pfont);color:#6c827c}
+#desktop .ws-search-results .ws-result-title{display:block;border:0!important;background:none!important;color:#365f78!important;font:700 17px/1.5 var(--bodyfont)!important;text-align:left;padding:1px 0!important;text-decoration:underline;text-underline-offset:3px}
+#desktop .ws-notepad-text{font:15px/1.8 var(--bodyfont);white-space:pre-wrap;overflow-wrap:anywhere}
+#desktop .ws-form label,#desktop .ws-form textarea,#desktop .ws-form input{font:14px/1.6 var(--bodyfont)!important}
+#desktop .ws-form textarea{min-height:112px;background:#f4f3e7}
+#desktop .mw-opening{animation:ws-window-in 180ms steps(5,end) both}
+#desktop .mw-closing{animation:ws-window-out 160ms steps(5,end) both;pointer-events:none}
+@keyframes ws-window-in{from{opacity:0;transform:scale(.965)}to{opacity:1;transform:scale(1)}}
+@keyframes ws-window-out{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.965)}}
+@media(prefers-reduced-motion:reduce){#desktop .mw-opening,#desktop .mw-closing{animation:none}}
+@media(max-width:600px){
+ #desktop #work-grid{inset:6px 6px 54% 6px;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));grid-auto-rows:76px}
+ #desktop #work-widgets{top:auto;bottom:8px;left:9px;right:9px;width:auto;max-height:51%}
+ #desktop .ws-calendar .ws-day{aspect-ratio:auto;min-height:31px}
+ #desktop .ws-file-grid{grid-template-columns:repeat(auto-fill,minmax(88px,1fr));grid-auto-rows:minmax(93px,auto);padding:8px;gap:4px}
+ #desktop .ws-file .ws-pixel{width:39px;height:39px}
+ #desktop .ws-file-name{font-size:12px}
+ #desktop .ws-document-paper{padding:18px 15px;font-size:15px}
+ #desktop .ws-file-toolbar input{margin-left:0;flex:1}
+}
+
+/* Personnel card: small, landscape, original pixel anchor. */
+#desktop .ws-id.ws-id-v3{width:min(100%,340px);aspect-ratio:85.6/54;min-height:0;display:grid;grid-template-columns:27% 73%;padding:0;overflow:hidden;gap:0;background:#e8e7d9;border:1px solid #80968e;border-radius:7px;box-shadow:2px 3px #9eafa6;margin:0 auto}
+#desktop .ws-id-v3 .ws-id-mark{height:100%;display:grid;place-items:center;background:#355661;border-right:3px solid #c0a76c}
+#desktop .ws-id-v3 .ws-id-mark svg{width:55%;max-width:46px;height:auto}
+#desktop .ws-id-v3 .ws-id-content{padding:12px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+#desktop .ws-id-v3 .ws-id-title{font:700 clamp(13px,3.2vw,20px)/1.1 "Pixel Operator Boot",monospace;letter-spacing:.4px;border-bottom:1px solid #aebfb5;padding:0 0 9px;margin-bottom:12px}
+#desktop .ws-id-v3 small{font:12px/1.1 "Pixel Operator Boot",monospace;letter-spacing:1px;color:#657f7b}
+#desktop .ws-id-v3 .ws-id-name{font:20px/1.35 var(--pfont);margin:4px 0 10px;overflow-wrap:anywhere}
+#desktop .ws-id-v3 .ws-id-field{font:13px/1.4 var(--pfont);margin:0;color:#506b69;overflow-wrap:anywhere}
+#desktop .ws-id-edit{display:block;margin:10px 0 0 auto;padding:3px 12px}
+
+/* Archive file operations */
+.ws-file.archive-cut{opacity:.48;outline:1px dashed #526d71}
+.ws-file.archive-over,.ws-file-grid.archive-over,.ws-file-toolbar button.archive-over{outline:2px dashed #527984;outline-offset:-3px;background:#bdd1ca}
+.ws-context button:disabled{opacity:.45;cursor:not-allowed}
+.ws-trash-row{display:flex;align-items:center;gap:12px;padding:10px;border-bottom:1px solid #aab8ae}
+.ws-trash-row>span:not(.ws-pixel){flex:1;overflow-wrap:anywhere}
+.ws-403{margin:24px;padding:24px;border:2px solid #9d7650;background:#eae1cc;color:#64482f;text-align:center}
+.ws-403 .ws-pixel{display:inline-block;width:48px;height:48px}

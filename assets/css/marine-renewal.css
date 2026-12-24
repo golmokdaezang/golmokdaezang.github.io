@@ -1,0 +1,132 @@
+/* MARINE OS 2.1 — shared workstation design. Existing window manager and records retained. */
+:root{
+  --marine-ink:#263d50;--marine-navy:#29475e;--marine-blue:#527b98;
+  --marine-paper:#f5f6f4;--marine-surface:#fff;--marine-line:#bdcbd2;
+  --marine-muted:#617888;--marine-light:#dce6ea;--marine-hover:#eaf1f4;
+  --marine-font:Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif;
+  --accent:#527b98;--titlebar-bg:#29475e;--window-bg:#f5f6f4;--window-text:#263d50;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+button,a,input,select,textarea{font:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #6ba4c7;outline-offset:2px}
+#boot-screen,.marine-login{
+  margin:0;background:#183346;
+  background-image:linear-gradient(#a9c7d410 1px,transparent 1px),linear-gradient(90deg,#a9c7d410 1px,transparent 1px);
+  background-size:28px 28px;color:#dce8ee;font-family:var(--marine-font);
+}
+#boot-screen{position:fixed;inset:0;z-index:100000;display:grid;place-content:center;justify-items:center;gap:20px;padding:20px}
+.boot-window,.marine-login .login-card{width:min(440px,92vw);background:#f5f6f4;color:var(--marine-ink);border:1px solid #a3bac8;border-radius:5px;box-shadow:0 16px 55px #071d3059,3px 3px 0 #102b3d;overflow:hidden}
+.boot-title,.marine-login .login-title{display:flex;align-items:center;gap:9px;background:#29475e;color:#eef5f7;font-size:12px;font-weight:700;letter-spacing:.065em;border-bottom:1px solid #7899af;padding:10px 14px}
+.boot-mark{width:18px;height:18px;image-rendering:pixelated}
+.boot-body{padding:30px 30px 26px;text-align:center}
+.boot-emblem{width:90px;margin:0 auto 12px}
+.boot-emblem svg{display:block;width:100%;height:auto}
+.boot-body h1{font:700 clamp(24px,5vw,32px)/1.1 monospace;letter-spacing:2.5px;margin:0 0 10px;color:#29475e}
+.boot-body h1 span{font-size:17px;color:#527b98}
+.boot-body p{margin:8px 0;color:#617888}
+.boot-track{height:16px;border:1px solid #8da6b7;padding:3px;background:#dce6ea;overflow:hidden;margin:25px 0 14px}
+.boot-track span{display:block;height:100%;width:30%;background:repeating-linear-gradient(90deg,#527b98 0 11px,#dce6ea 11px 14px);animation:marine-loading 1.15s ease-in-out infinite}
+@keyframes marine-loading{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+.boot-error .boot-track span{animation:none;width:100%;background:#a66f6a}
+#boot-status{font-size:13px;min-height:24px}
+#boot-screen>small{font-size:11px;color:#b9cdd8}
+#boot-screen #retry{background:#29475e;color:#fff;border:1px solid #29475e;border-radius:4px}
+body{margin:0;font-family:var(--marine-font)}
+#desktop{height:100dvh;background:#29475e;overflow:hidden}
+#desktop #systemHeader{min-height:56px;padding:9px 18px;gap:13px;background:#233e52;color:#edf4f7;border-bottom:1px solid #7695a8;box-shadow:0 2px 0 #183246;z-index:4}
+#desktop #systemLogo{width:53px}
+#desktop #systemHeader .system-title{font:700 17px/1.15 monospace;letter-spacing:1.6px}
+#desktop #departmentTop{color:#c4d5df;font-size:11px;opacity:1}
+#desktop #systemIdentity{font-size:12px;color:#dce8ee;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+#desktop #commanderTop{display:flex;gap:6px;align-items:center;font-weight:600}
+#desktop #commanderTop::before{content:"";width:7px;height:7px;background:#a8c9b0;box-shadow:0 0 0 1px #102b3d}
+#desktop #rankTop{font-size:10px;color:#bdcfd9;opacity:1}
+#desktop #work{background:#355970}
+#desktop #work .md-wallpaper{background-repeat:no-repeat}
+#desktop #work[data-default-wallpaper="true"] .md-wallpaper{
+ background-image:radial-gradient(ellipse at 65% 40%,#8eb6cf22,transparent 65%),linear-gradient(90deg,#9cb9c41a 1px,transparent 1px),linear-gradient(#9cb9c41a 1px,transparent 1px)!important;
+ background-size:auto,34px 34px,34px 34px!important;
+ background-position:center!important;background-repeat:no-repeat,repeat,repeat!important;
+}
+#desktop[data-normal-mode="true"] #work .md-wallpaper{background-image:none!important}
+#desktop #work .md-logo{max-width:580px!important}
+#desktop .md-icon{border-radius:4px;gap:7px}
+#desktop .md-icon:hover,#desktop .md-icon:focus-visible{background:#e2eef21d;border-color:#bbd1e0a0}
+#desktop .md-icon.md-selected{background:#b6d0e236;border-color:#c9dce9b0}
+#desktop .md-icon .md-icon-label{font-family:var(--ui-font,var(--marine-font));font-size:12px;font-weight:600;line-height:1.35;text-shadow:0 1px 2px #132c3b,0 1px 5px #132c3b}
+#desktop .md-icon .md-icon-symbol{width:calc(var(--desktop-icon-size,38px) + 10px);height:calc(var(--desktop-icon-size,38px) + 10px);image-rendering:pixelated;background-repeat:no-repeat;background-size:contain;background-position:center;filter:drop-shadow(1px 2px 0 #193548)}
+#desktop .md-icon[data-app-id="read"] .md-icon-symbol{background-image:url('/assets/images/marine-os/archive.png')}
+#desktop .md-icon[data-app-id="folder"] .md-icon-symbol{background-image:url('/assets/images/marine-os/folder.png')}
+#desktop .md-icon[data-app-id="write"] .md-icon-symbol{background-image:url('/assets/images/marine-os/write.png')}
+#desktop .md-icon[data-app-id="books"] .md-icon-symbol{background-image:url('/assets/images/marine-os/books.png')}
+#desktop .md-icon[data-app-id="order"] .md-icon-symbol{background-image:url('/assets/images/marine-os/order.png')}
+#desktop .md-icon[data-app-id="settings"] .md-icon-symbol{background-image:url('/assets/images/marine-os/settings.png')}
+#desktop .md-icon:is([data-app-id="read"],[data-app-id="folder"],[data-app-id="write"],[data-app-id="books"],[data-app-id="order"],[data-app-id="settings"]) .md-icon-symbol svg{display:none}
+#desktop .mw-window{--ui-background:var(--marine-paper);--ui-surface:var(--marine-surface);--ui-text:var(--marine-ink);--ui-muted:var(--marine-muted);--ui-border:var(--marine-line);--ui-hover:var(--marine-hover);border:1px solid #6d899c;border-radius:5px;box-shadow:0 8px 22px #0e263a40,2px 2px 0 #18334666}
+#desktop .mw-window.mw-active{border-color:#9ab7c7;box-shadow:0 12px 35px #112e434d,2px 2px 0 #18334688}
+#desktop[data-ui-mode="dark"] .mw-window{--ui-background:#1c2d3b;--ui-surface:#283d4d;--ui-text:#e2edf2;--ui-muted:#b4c6d0;--ui-border:#486070;--ui-hover:#344b5b}
+#desktop .mw-titlebar{background:#29475e;min-height:39px;height:39px;color:#f2f7f9;border-bottom:1px solid #8aa6b8;padding-left:6px}
+#desktop .mw-title{font-size:13px;font-weight:650;letter-spacing:.03em}
+#desktop .mw-controls{gap:3px;align-items:center;padding-right:7px}
+#desktop .mw-controls button{width:26px;height:25px;border:1px solid #8ca7b8!important;border-radius:2px;background:#3e637e!important;color:#f0f5f7;box-shadow:inset 0 1px 0 #afc7d33a}
+#desktop .mw-controls button:hover{background:#527b98!important}
+#desktop .mw-controls .mw-close:hover{background:#a66f6a!important}
+#desktop .mw-content{padding:20px 22px;line-height:1.65}
+#desktop .mw-content:has(> iframe){padding:0}
+#desktop .mw-content h2{font-size:21px;letter-spacing:-.045em}
+#desktop .mw-content :is(input,select,textarea,button):not(.mw-controls button){border-radius:4px}
+#desktop .mw-content .record-tools{align-items:center;background:var(--ui-surface);border:1px solid var(--ui-border);padding:10px;border-radius:5px;margin:0 0 17px}
+#desktop .record-tools input{flex:1;min-width:140px}
+#desktop .record-card{border-radius:5px;box-shadow:none;padding:18px 20px;margin:12px 0;border-left:3px solid #7199b5}
+#desktop .record-card h3{line-height:1.5;font-size:17px;margin:6px 0 12px;letter-spacing:-.02em}
+#desktop .record-card small{font-size:12px;color:var(--ui-muted)}
+#desktop .record-card>button{border-color:#a5bac8;background:var(--ui-hover);color:var(--ui-text);font-size:12px;font-weight:600}
+#desktop .record-content{font-family:var(--marine-font);font-size:16px;line-height:1.85;max-width:820px;margin:18px auto;border-top:1px solid var(--ui-border);padding-top:18px}
+#desktop .record-content img{height:auto;max-width:100%}
+#desktop .record-content pre{max-width:100%;overflow-x:auto}
+#desktop .record-content table{display:block;max-width:100%;overflow-x:auto}
+#desktop .md-settings-section{border-radius:5px;box-shadow:none}
+#desktop .md-context{border:1px solid #829cab;border-radius:4px;box-shadow:2px 4px 12px #172e3b66}
+#desktop #taskbar{min-height:48px;padding:6px 10px;gap:7px;background:#dce6ea;border-top:1px solid #91a9b9;box-shadow:inset 0 1px 0 #f3f7f8;color:#263d50}
+#desktop #taskbar button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:33px;color:#29475e;background:#f4f6f5;border:1px solid #a1b7c3;border-radius:3px;box-shadow:inset 0 1px 0 #fff;font-weight:600;padding:6px 10px;filter:none}
+#desktop #taskbar button:hover{background:#cddde5;border-color:#7199b5}
+#desktop #taskbar .mw-task.mw-active{background:#b5cbd8;color:#24455b;border-color:#8aa6b8;box-shadow:inset 0 1px 2px #4d73892f}
+#desktop #taskbar #home::before,#desktop #taskbar #archiveButton::before,#desktop #taskbar #loginButton::before{content:"";width:18px;height:18px;background-size:contain;background-repeat:no-repeat;image-rendering:pixelated;flex:none}
+#desktop #taskbar #home::before{background-image:url('/assets/images/marine-os/computer.png')}
+#desktop #taskbar #archiveButton::before{background-image:url('/assets/images/marine-os/archive.png')}
+#desktop #taskbar #loginButton::before{background-image:url('/assets/images/marine-os/lock.png')}
+#desktop #taskbar #clock{color:#29475e;font-weight:600;padding:0 8px;border-left:1px solid #a1b7c3;white-space:nowrap}
+#desktop[data-ui-mode="dark"] #taskbar{background:#263d50;border-color:#587487;box-shadow:none;color:#dce8ee}
+#desktop[data-ui-mode="dark"] #taskbar button{background:#344e63;border-color:#637f93;color:#e4eef3;box-shadow:none}
+#desktop[data-ui-mode="dark"] #taskbar .mw-task.mw-active{background:#527b98;color:#fff}
+#desktop[data-ui-mode="dark"] #taskbar #clock{color:#e4eef3;border-color:#587487}
+/* Shared login window. No layout dependencies on the old captain/community styles. */
+.marine-login{display:grid;place-items:center;min-height:100dvh;padding:18px}
+.marine-login .login-title{padding:10px 14px}
+.marine-login .login-title img{width:22px;height:22px;image-rendering:pixelated}
+.marine-login .login-body{padding:27px 30px 23px}
+.marine-login h1{font-size:22px;line-height:1.4;margin:0 0 6px;letter-spacing:-.035em;color:#29475e}
+.marine-login .subtitle{color:#617888;font-size:13px;margin:0 0 22px}
+.marine-login .field{margin:14px 0}
+.marine-login .field label{display:block;font-size:13px;font-weight:650;margin-bottom:7px;color:#29475e}
+.marine-login input{width:100%;border:1px solid #a1b7c3;border-radius:4px;padding:11px 12px;background:#fff;color:#263d50}
+.marine-login input:focus{border-color:#527b98}
+.marine-login #loginButton{width:100%;border:1px solid #29475e;border-radius:4px;background:#29475e;color:#fff;padding:11px 12px;font-weight:650;margin-top:6px;cursor:pointer}
+.marine-login #loginButton:hover:not(:disabled){background:#3e637e}
+.marine-login #loginButton:disabled{opacity:.6;cursor:wait}
+.marine-login .message{min-height:20px;color:#a45d59;font-size:12px;line-height:1.6;margin:12px 0;overflow-wrap:anywhere}
+.marine-login .message.success{color:#3e715b}
+.marine-login .back{display:block;font-size:13px;color:#527b98;text-align:center;text-decoration:none;padding-top:12px;border-top:1px solid #bdcbd2}
+.marine-login .back:hover{text-decoration:underline}
+@media(max-width:650px){
+ #desktop #systemHeader{padding:7px 10px;gap:8px;min-height:49px}#desktop #systemLogo{width:39px}#desktop #systemHeader .system-title{font-size:15px}#desktop #systemIdentity{font-size:11px}
+ #desktop #taskbar{gap:4px;padding:5px;flex-wrap:wrap}#desktop #tasks{min-width:0;flex:1}#desktop #clock{display:none}#desktop #taskbar button{font-size:11px;padding:5px 6px;min-height:30px}#desktop #taskbar button::before{width:15px;height:15px}
+ #desktop .mw-content{padding:14px}#desktop .mw-content:has(> iframe){padding:0}#desktop .record-card{padding:14px}#desktop .record-content{font-size:15px}#desktop .record-tools{flex-direction:column;align-items:stretch}#desktop .record-tools input,#desktop .record-tools select{width:100%}
+ .marine-login .login-body{padding:23px 20px}
+}
+@media(prefers-reduced-motion:reduce){.boot-track span{animation:none;width:100%}}
+
+@font-face{font-family:"Marine Pixel Korean";src:url("../fonts/Galmuri11.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Marine Pixel Latin";src:url("../fonts/PixelOperator.ttf") format("truetype");font-display:swap}
+body.marine-admin,body.marine-admin :where(*),body.marine-login,body.marine-login :where(*){font-family:"Marine Pixel Korean","Marine Pixel Latin",monospace!important}

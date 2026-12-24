@@ -1,0 +1,94 @@
+/* MARINE OS — retro naval workstation. Scoped only to the startup screen. */
+@font-face{font-family:"Pixel Operator Boot";src:url("../fonts/PixelOperator.ttf") format("truetype");font-display:swap}
+@font-face{font-family:"Galmuri11 Boot";src:url("../fonts/Galmuri11.woff2") format("woff2");font-display:swap}
+#boot-screen{
+  --win-bg:#e2e3d8;--win-head:#bfcfc8;--win-border:#203d49;--win-text:#263c46;--win-shadow:#203d4980;--win-fill:#537984;
+  position:fixed;inset:0;z-index:100000;display:grid;place-items:center;gap:0;padding:0;margin:0;
+  overflow:hidden;isolation:isolate;background:#416975;
+  background-image:repeating-linear-gradient(0deg,#172e340b 0 1px,transparent 1px 4px);
+  color:var(--win-text);opacity:1;transition:opacity 280ms ease;
+  font-family:"Galmuri11 Boot","Malgun Gothic",sans-serif;font-size:14px;
+}
+#boot-screen[hidden]{display:none!important}
+#boot-screen.boot-fade{opacity:0;pointer-events:none}
+#boot-screen .retro-boot-scene{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}
+#boot-screen .retro-main-window{
+  position:relative;width:min(82vw,440px);border:2px solid var(--win-border);background:var(--win-bg);
+  box-shadow:5px 5px 0 var(--win-shadow);z-index:1;
+}
+#boot-screen .retro-titlebar{
+  height:32px;padding:0 10px;border-bottom:2px solid var(--win-border);display:flex;align-items:center;
+  justify-content:space-between;gap:8px;background:var(--win-head);font-family:"Pixel Operator Boot",monospace;
+  font-size:16px;line-height:1;white-space:nowrap;color:var(--win-text);
+}
+#boot-screen .retro-controls{letter-spacing:2px;color:#57737a;font-family:monospace;font-size:12px}
+#boot-screen .retro-main-body{display:grid;grid-template-columns:68px 1fr;align-items:center;gap:17px;padding:29px 24px 25px}
+#boot-screen .retro-main-copy{min-width:0}
+#boot-screen .retro-main-copy h1{
+  font:400 clamp(29px,5vw,43px)/1 "Pixel Operator Boot","Courier New",monospace;letter-spacing:1px;
+  color:var(--win-text);padding:0;margin:0;white-space:nowrap;
+}
+#boot-screen #boot-duty-status{margin-top:10px;font-size:14px;color:#5b7072}
+#boot-screen .retro-disk{
+  position:relative;width:62px;height:62px;background:#6b8c99;border:3px solid #304d59;
+  box-shadow:3px 3px 0 #9aaeb0,inset 0 -5px #304d59;image-rendering:pixelated;
+}
+#boot-screen .retro-disk:before{content:"";position:absolute;left:11px;top:0;width:31px;height:23px;border:2px solid #304d59;background:#a7b8b4;box-shadow:inset -8px 0 #304d59}
+#boot-screen .retro-disk:after{content:"";position:absolute;left:8px;right:8px;bottom:6px;height:24px;border:2px solid #304d59;background:linear-gradient(#e9eadd 0 36%,#a7b8b4 36% 47%,#e9eadd 47% 63%,#a7b8b4 63% 74%,#e9eadd 74%)}
+#boot-screen .retro-meter{
+  grid-column:1/-1;height:16px;padding:3px;border:1px solid #64777c;background:#c9d0c7;overflow:hidden;
+}
+#boot-screen .retro-meter i{display:block;width:0%;height:100%;background:repeating-linear-gradient(90deg,var(--win-fill) 0 10px,transparent 10px 13px);will-change:width}
+#boot-screen .retro-main-meter i{transition:width 100ms linear}
+#boot-screen .retro-popup-layer{position:absolute;inset:9px;z-index:2;pointer-events:none}
+#boot-screen .retro-popup{
+  position:absolute;width:clamp(165px,25vw,245px);background:var(--win-bg);border:2px solid var(--win-border);
+  color:var(--win-text);box-shadow:4px 4px 0 var(--win-shadow);
+}
+#boot-screen .retro-popup .retro-titlebar{height:28px;font-size:14px;padding:0 8px;border-bottom:1px solid var(--win-border)}
+#boot-screen .retro-popup-body{display:grid;grid-template-columns:30px 1fr;gap:8px;align-items:center;padding:12px 10px}
+#boot-screen .retro-popup-text{font-size:13px;line-height:1.3;word-break:keep-all}
+#boot-screen .retro-popup .retro-meter{height:11px;padding:2px;border:1px solid #81958f}
+#boot-screen .retro-popup .retro-meter i{background:repeating-linear-gradient(90deg,var(--win-fill) 0 7px,transparent 7px 9px)}
+#boot-screen .retro-popup-icon{position:relative;width:27px;height:27px}
+#boot-screen .retro-popup-icon.folder{background:#c5af7a;border:2px solid #8b866b;clip-path:polygon(0 0,40% 0,50% 18%,100% 18%,100% 87%,0 87%);height:23px;box-shadow:inset 0 -4px #b49a67}
+#boot-screen .retro-popup-icon.document{width:21px;margin-left:3px;border:2px solid #6d8d91;background:#f0f0e5;box-shadow:3px 3px 0 #a9b9b3;clip-path:polygon(0 0,70% 0,100% 23%,100% 100%,0 100%)}
+#boot-screen .retro-popup-icon.document:after{content:"";position:absolute;left:3px;right:3px;top:8px;height:2px;background:#94a8a3;box-shadow:0 4px #94a8a3,0 8px #94a8a3}
+#boot-screen .retro-popup-icon.disk{background:#6c929d;border:2px solid #436774;box-shadow:inset 0 -3px #436774}
+#boot-screen .retro-popup-icon.disk:before{content:"";position:absolute;top:0;left:5px;width:11px;height:9px;background:#b7c8c3;box-shadow:inset -4px 0 #496873}
+#boot-screen .retro-popup-icon.disk:after{content:"";position:absolute;left:3px;right:3px;bottom:2px;height:9px;background:#e7e8db}
+#boot-screen .retro-popup-icon.terminal{height:22px;background:#436674;border:3px solid #91a9a7;box-shadow:0 3px #637c82}
+#boot-screen .retro-popup-icon.terminal:after{content:">_";position:absolute;top:0;left:2px;color:#d4e3d2;font:10px monospace}
+#boot-screen .retro-boot-footer{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:24px;color:#d4ded6;font-size:12px}
+#boot-screen.boot-complete .retro-main-window{z-index:3}
+#boot-screen.boot-complete .retro-popup-layer{opacity:.75}
+#boot-screen #boot-skip{
+  position:absolute;inset:0;z-index:4;display:block;width:100%;height:100%;background:none;
+  border:0;border-radius:0;padding:0;margin:0;box-shadow:none;filter:none;cursor:pointer;
+}
+#boot-screen #boot-skip:hover{background:none;filter:none;box-shadow:none}
+#boot-screen #boot-skip:focus-visible{outline:2px solid #c4d1ca;outline-offset:-5px}
+#boot-screen .harbor-error-panel{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+#boot-screen.boot-error .retro-boot-scene{opacity:.35}
+#boot-screen.boot-error #boot-skip{pointer-events:none}
+#boot-screen.boot-error .harbor-error-panel{
+  z-index:5;width:min(90vw,400px);height:auto;padding:20px;margin:0;overflow:visible;clip:auto;white-space:normal;
+  color:var(--win-text);background:var(--win-bg);border:2px solid var(--win-border);text-align:center;box-shadow:4px 4px 0 var(--win-shadow);
+}
+#boot-screen.boot-error #boot-status{margin:0 0 12px;overflow-wrap:anywhere;line-height:1.6}
+#boot-screen #retry{padding:8px 16px;cursor:pointer}
+@media(max-width:480px){
+  #boot-screen .retro-main-window{width:88vw}
+  #boot-screen .retro-main-body{grid-template-columns:48px 1fr;padding:21px 14px 18px;gap:12px}
+  #boot-screen .retro-disk{width:46px;height:46px}
+  #boot-screen .retro-disk:before{left:6px;width:24px;height:15px}
+  #boot-screen .retro-disk:after{left:5px;right:5px;height:17px;bottom:4px}
+  #boot-screen .retro-popup{width:min(45vw,177px)}
+  #boot-screen .retro-popup .retro-titlebar{font-size:12px;padding:0 5px}
+  #boot-screen .retro-popup-body{padding:8px 6px;grid-template-columns:25px 1fr;gap:5px}
+  #boot-screen .retro-popup-icon{width:23px;height:23px}
+  #boot-screen .retro-popup-text{font-size:11px}
+  #boot-screen .retro-boot-footer{left:15px;font-size:11px}
+}
+@media(max-height:350px){#boot-screen .retro-boot-footer{display:none}}
+@media(prefers-reduced-motion:reduce){#boot-screen,#boot-screen .retro-main-meter i{transition:none}}
