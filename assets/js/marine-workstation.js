@@ -9,7 +9,7 @@ const $=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const button=(text,fn,cls)=>{const b=node("button",text,cls);b.type="button";b.onclick=fn;return b};
 const check=r=>{if(r.error)throw r.error;return r.data};
-const defaults=()=>({positions:{},parents:{},shortcuts:[],notes:[{id:"memo-1",text:"",color:"cream"}],name:"이아현",field:"복수전공중",cardVersion:2,missions:[],announcements:["오늘도 정상적으로 출근하셨습니다."],photo:"",history:[],secrets:[],newsFolder:"",newsLayout:[],newsFill:[],showNews:true,showCalendar:true,showEmblem:true,emblemImage:"",emblemStyle:"B",events:[]});
+const defaults=()=>({positions:{},parents:{},shortcuts:[],notes:[{id:"memo-1",text:"",color:"cream"}],name:"이아현",field:"복수전공중",cardVersion:2,missions:[],announcements:["오늘도 정상적으로 출근하셨습니다."],photo:"",history:[],secrets:[],newsFolder:"",newsLayout:[],newsFill:[],newsPrefs:{mode:"mixed",lead:true},showNews:true,showCalendar:true,showEmblem:true,emblemImage:"",emblemStyle:"B",events:[]});
 let personnelRank=null,drawer=null,drawerOpen=false,privateData={},mail=[],privateChain=Promise.resolve();
 let client,admin=false,ready=false,sync=false,settings=defaults(),privateNotes=[],books=[],posts=[],loadError="",saveChain=Promise.resolve(),selectedIcon="",dragged="",contextMenu=null,calendarDate=new Date();
 const openIds=new Set();
@@ -85,12 +85,13 @@ function cleanEvents(raw){
  const seen=new Set();return (Array.isArray(raw)?raw:[]).slice(0,200).map(e=>{const date=cleanText(e?.date,10),end=cleanText(e?.end,10);return {id:cleanText(e?.id,80),date,end:/^\d{4}-\d{2}-\d{2}$/.test(end)&&end>=date?end:date,title:cleanText(e?.title,100),kind:Object.prototype.hasOwnProperty.call(eventColors,e?.kind)&&e.kind!=="important"?e.kind:"personal",important:!!e?.important,remind:!!e?.remind,note:cleanText(e?.note,1000)}}).filter(e=>e.id&&/^\d{4}-\d{2}-\d{2}$/.test(e.date)&&e.title&&!seen.has(e.id)&&seen.add(e.id));
 }
 function cleanNewsLayout(raw){
- const seen=new Set();return (Array.isArray(raw)?raw:[]).slice(0,500).filter(x=>x&&typeof x.id==="string"&&x.id.length<=100&&x.id&&!seen.has(x.id)&&seen.add(x.id)).map(x=>({id:x.id,size:["auto","large","medium","small"].includes(x.size)?x.size:"auto",featured:!!x.featured,newPage:!!x.newPage,column:["left","right"].includes(x.column)?x.column:"auto"}));
+ const seen=new Set();return (Array.isArray(raw)?raw:[]).slice(0,500).filter(x=>x&&typeof x.id==="string"&&x.id.length<=100&&x.id&&!seen.has(x.id)&&seen.add(x.id)).map(x=>({id:x.id,size:["auto","large","medium","small"].includes(x.size)?x.size:"auto",featured:!!x.featured,newPage:!!x.newPage,column:["left","right"].includes(x.column)?x.column:"auto",hidden:x.id.startsWith("world:")&&!!x.hidden}));
 }
 function cleanNewsFill(raw){
  const seen=new Set(),valid=new Set(["auto","none","brief","weather","economy","life","ad","academy"]);
  return (Array.isArray(raw)?raw:[]).slice(0,500).filter(x=>x&&Number.isInteger(x.page)&&x.page>=0&&x.page<500&&["left","right"].includes(x.column)&&typeof x.type==="string"&&(valid.has(x.type)||/^post:[^\s]{1,100}$/.test(x.type))&&!seen.has(x.page+":"+x.column)&&seen.add(x.page+":"+x.column)).map(x=>({page:x.page,column:x.column,type:x.type}));
 }
+function cleanNewsPrefs(raw){return {mode:raw?.mode==="security"?"security":"mixed",lead:raw?.lead!==false}}
 function cleanPrivateNotes(raw){
  const seen=new Set();return (Array.isArray(raw)?raw:[]).slice(0,12).map((x,i)=>({id:cleanText(x?.id,80)||"private-"+i,text:cleanText(x?.text,1000),color:allowedColors.has(x?.color)?x.color:"blue",x:Number.isFinite(x?.x)?Math.max(0,Math.min(1,x.x)):null,y:Number.isFinite(x?.y)?Math.max(0,Math.min(1,x.y)):null,w:Number.isFinite(x?.w)?Math.max(150,Math.min(480,x.w)):null,h:Number.isFinite(x?.h)?Math.max(110,Math.min(420,x.h)):null})).filter(x=>!seen.has(x.id)&&seen.add(x.id));
 }
@@ -101,7 +102,7 @@ function cleanSettings(raw){
  d.missions=window.MarineMissions?.clean(r.missions)||[];
  d.announcements=Array.isArray(r.announcements)?r.announcements.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.slice(0,180)).slice(0,30):["오늘도 정상적으로 출근하셨습니다."];
  d.photo=typeof r.photo==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.photo)&&r.photo.length<150000?r.photo:"";
- d.newsFolder=cleanText(r.newsFolder,100);d.newsLayout=cleanNewsLayout(r.newsLayout);d.newsFill=cleanNewsFill(r.newsFill);d.showNews=r.showNews!==false;d.showCalendar=true;d.showEmblem=r.showEmblem!==false;d.emblemImage=typeof r.emblemImage==="string"&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.emblemImage)&&r.emblemImage.length<180000?r.emblemImage:"";d.emblemStyle=["B","F","G","legacy","custom"].includes(r.emblemStyle)?r.emblemStyle:(d.emblemImage?"custom":"B");if(d.emblemStyle==="custom"&&!d.emblemImage)d.emblemStyle="B";
+ d.newsFolder=cleanText(r.newsFolder,100);d.newsLayout=cleanNewsLayout(r.newsLayout);d.newsFill=cleanNewsFill(r.newsFill);d.newsPrefs=cleanNewsPrefs(r.newsPrefs);d.showNews=r.showNews!==false;d.showCalendar=true;d.showEmblem=r.showEmblem!==false;d.emblemImage=typeof r.emblemImage==="string"&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.emblemImage)&&r.emblemImage.length<180000?r.emblemImage:"";d.emblemStyle=["B","F","G","legacy","custom"].includes(r.emblemStyle)?r.emblemStyle:(d.emblemImage?"custom":"B");if(d.emblemStyle==="custom"&&!d.emblemImage)d.emblemStyle="B";
  if(r.positions&&typeof r.positions==="object")for(const [k,v] of Object.entries(r.positions))if(typeof k==="string"&&k.length<130&&Number.isInteger(v)&&v>=0&&v<200)d.positions[k]=v;
  if(r.parents&&typeof r.parents==="object")for(const [k,v] of Object.entries(r.parents))if(typeof k==="string"&&typeof v==="string"&&k!==v&&k.length<110&&v.length<110)d.parents[k]=v;
  if(Array.isArray(r.shortcuts))d.shortcuts=r.shortcuts.filter(x=>typeof x==="string"&&x.length<110).slice(0,100);
@@ -472,8 +473,14 @@ function widgets(){
  if(admin){calendarHead.prepend(button("+ 메모",()=>openApp("notes"),"ws-add-memo"))}
  renderDesktopMemos();
  if(settings.showNews){
-  const {w,body}=widget("보안 뉴스",()=>openApp("news"));for(const p of newsPosts().slice(0,4))body.append(button(p.title,()=>openApp("post:"+p.id),"ws-news-link"));
-  if(!newsPosts().length)body.append(node("p","등록된 보안 뉴스가 없습니다.","ws-status"));body.append(button("전체 뉴스 →",()=>openApp("news"),"ws-news-link"));root.append(w);
+  const w=node("section",null,"ws-widget ws-news-widget"),head=node("div","보안 뉴스","ws-widget-head"),body=node("div",null,"ws-widget-body");
+  const latest=newsPosts().sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0)||String(b.id).localeCompare(String(a.id)))[0];
+  if(latest){
+   const item=node("div",null,"ws-news-latest"),summary=String(latest.news?.summary||"").replace(/\s+/g," ").trim(),chars=Array.from(summary),excerpt=chars.length>110?chars.slice(0,110).join("")+"…":summary;
+   const headline=node("div",null,"ws-news-latest-headline");headline.append(node("span",latest.title,"ws-news-latest-title"),node("span",newsWidgetDate(latest.created_at),"ws-news-latest-date"));item.append(headline,node("p",excerpt||"등록된 요약문 없음","ws-news-latest-summary"));body.append(item)
+  }
+  else body.append(node("p","등록된 보안 뉴스가 없습니다.","ws-status"));
+  body.append(button("뉴스 보러가기 →",()=>openApp("news"),"ws-news-link"));w.append(head,body);root.append(w);
  }
 
 }
@@ -615,6 +622,7 @@ async function fetchContent(post,target,valid=()=>true){
  }catch(e){if(valid())target.textContent="조회 실패: "+e.message}
 }
 function postCategory(p){return books.find(b=>b.slug===p.book_key)?.name||p.island_key||"미분류"}
+function newsWidgetDate(s){const d=new Date(s);if(Number.isNaN(d.getTime()))return "";const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d).map(p=>[p.type,p.value]));return [parts.year,parts.month,parts.day].join(".")}
 function dateLabel(s){const d=new Date(s);return Number.isNaN(d.getTime())?"":d.toLocaleDateString("ko-KR")}
 function descendants(key){const set=new Set([key]);for(let i=0;i<books.length;i++){let changed=false;for(const b of books)if(!set.has(b.slug)&&set.has(b.parent_slug)){set.add(b.slug);changed=true}if(!changed)break}return set}
 function folderPath(slug){
@@ -694,37 +702,53 @@ function mountNewsEditor(root){
  if(!admin)return;const records=new Map(window.MarineExtras.newsLayoutEntries(newsPosts()).map(entry=>[entry.id,entry]));
  let draft=cleanNewsLayout(window.MarineExtras.orderedNewsEntries(newsPosts(),settings.newsLayout));
  const initial=()=>cleanNewsLayout(window.MarineExtras.orderedNewsEntries(newsPosts(),[]));
- let previewPage=0,fillDraft=cleanNewsFill(settings.newsFill);
+ let previewPage=0,fillDraft=cleanNewsFill(settings.newsFill),prefsDraft=cleanNewsPrefs(settings.newsPrefs);
  const tools=node("div",null,"ws-news-edit-toolbar"),list=node("div",null,"ws-news-edit-list"),preview=node("div",null,"ws-news-preview"),status=node("p","","ws-status"),box=node("div",null,"ws-news-editor");
  let busy=false,draggedId=null;
  const fillTools=node("div",null,"ws-news-fill-tools");
- const save=button("지면 저장",async()=>{if(busy)return;busy=true;save.disabled=true;const old=settings.newsLayout,oldFill=settings.newsFill;settings.newsFill=cleanNewsFill(fillDraft);settings.newsLayout=cleanNewsLayout(draft).filter(x=>window.MarineExtras.newsLayoutEntries(newsPosts()).some(p=>p.id===x.id));try{status.textContent=await savePublic();const news=MarineWindows.get("news");if(news?.content?.isConnected)mountNews(news.content)}catch(e){settings.newsLayout=old;settings.newsFill=oldFill;status.textContent=e.message}finally{busy=false;save.disabled=false}});
- tools.append(button("자동 배치 초기화",()=>{if(busy)return;draft=initial();fillDraft=[];render()}),save);
- box.append(list,preview);root.replaceChildren(tools,node("p","보안기사와 해상 소식을 원하는 열에 배치하세요. 미리보기에서도 기사를 좌우로 드래그할 수 있습니다. 대형 기사는 한 열 안에서 크게 표시됩니다.","ws-status"),fillTools,status,box);
+ const save=button("지면 저장",async()=>{if(busy)return;busy=true;save.disabled=true;const old=settings.newsLayout,oldFill=settings.newsFill,oldPrefs=settings.newsPrefs;settings.newsPrefs=cleanNewsPrefs(prefsDraft);settings.newsFill=cleanNewsFill(fillDraft);settings.newsLayout=cleanNewsLayout(draft).filter(x=>window.MarineExtras.newsLayoutEntries(newsPosts()).some(p=>p.id===x.id));try{status.textContent=await savePublic();const news=MarineWindows.get("news");if(news?.content?.isConnected)mountNews(news.content)}catch(e){settings.newsLayout=old;settings.newsFill=oldFill;settings.newsPrefs=oldPrefs;status.textContent=e.message}finally{busy=false;save.disabled=false}});
+ const modeTools=node("div",null,"ws-news-mode-tools"),modeLabel=node("label"),modeSelect=node("select"),leadLabel=node("label"),leadCheck=node("input");
+ for(const [value,label] of [["mixed","종합 신문"],["security","보안기사만 발행"]]){const o=node("option",label);o.value=value;modeSelect.append(o)}
+ modeLabel.append(node("span","신문 구성"),modeSelect);leadCheck.type="checkbox";leadLabel.append(leadCheck,node("span","첫 지면 대표 해상 기사 표시"));
+ modeSelect.onchange=()=>{if(busy)return;prefsDraft.mode=modeSelect.value;render()};
+ leadCheck.onchange=()=>{if(busy)return;prefsDraft.lead=leadCheck.checked;render()};
+ modeTools.append(modeLabel,leadLabel);
+ tools.append(button("자동 배치 초기화",()=>{if(busy)return;draft=initial();fillDraft=[];prefsDraft=cleanNewsPrefs();render()}),save);
+ box.append(list,preview);root.replaceChildren(tools,modeTools,node("p","해상 소식의 표시 여부와 기사 위치를 선택하세요. 빈 공간에 보안기사를 고르면 기존 위치에서 옮겨 작은 기사로 배치됩니다.","ws-status"),fillTools,status,box);
  function reorder(from,to){if(busy||from===to||from<0||to<0||to>=draft.length)return;const [entry]=draft.splice(from,1);draft.splice(to,0,entry);render()}
  function renderFillTools(){
-  const pages=window.MarineExtras.buildNewsPages(newsPosts(),draft);previewPage=Math.max(0,Math.min(previewPage,pages.length-1));
+  const pages=window.MarineExtras.buildNewsPages(newsPosts(),draft,prefsDraft,fillDraft);previewPage=Math.max(0,Math.min(previewPage,pages.length-1));
   fillTools.replaceChildren(node("strong","제 "+String(previewPage+1).padStart(2,"0")+" 지면 · 빈 공간 편집"));
-  const cards=pages[previewPage]?.cards||[],ids=new Set(cards.map(x=>x.id));
+  const current=pages[previewPage];
+  modeSelect.value=prefsDraft.mode;leadCheck.checked=prefsDraft.lead;leadCheck.disabled=prefsDraft.mode==="security";
   for(const side of ["left","right"]){
    const label=node("label"),select=node("select");label.append(node("span",side==="left"?"왼쪽":"오른쪽"));
-   const selected=fillDraft.find(x=>x.page===previewPage&&x.column===side)?.type||"auto";
-   const choices=[["auto","남은 공간 자동 채우기"],["none","비워 두기"],...window.MarineExtras.newsFillMaterials.map(x=>[x.id,x.label]),...newsPosts().filter(p=>p.is_public===true&&!ids.has(String(p.id))).map(p=>["post:"+p.id,"보안기사 · "+p.title])];
+   const selected=current?.slots?.[side]||(prefsDraft.mode==="security"?"none":"auto");
+   const choices=[...(prefsDraft.mode==="security"?[]:[["auto","남은 공간 자동 채우기"]]),["none",prefsDraft.mode==="security"?"기본 배치 (보안기사만)":"비워 두기"],...(prefsDraft.mode==="security"?[]:window.MarineExtras.newsFillMaterials.map(x=>[x.id,x.label])),...newsPosts().map(p=>["post:"+p.id,"보안기사 소형 · "+p.title])];
    if(!choices.some(x=>x[0]===selected))choices.push([selected,"선택한 기사 사용 불가"]);
    for(const [value,text] of choices){const option=node("option",text);option.value=value;select.append(option)}
-   select.value=selected;select.onchange=()=>{if(busy)return;fillDraft=fillDraft.filter(x=>x.page!==previewPage||x.column!==side);if(select.value!=="auto")fillDraft.push({page:previewPage,column:side,type:select.value});refreshPreview()};
+   select.value=selected;select.onchange=()=>{if(busy)return;fillDraft=fillDraft.filter(x=>(x.page!==previewPage||x.column!==side)&&(!select.value.startsWith("post:")||x.type!==select.value));if(select.value!=="auto"&&!(prefsDraft.mode==="security"&&select.value==="none"))fillDraft.push({page:previewPage,column:side,type:select.value});render()};
    label.append(select);fillTools.append(label);
   }
  }
- function refreshPreview(){renderFillTools();window.MarineExtras.newspaper(preview,newsPosts(),p=>openApp("post:"+p.id),dateLabel,newsCover,draft,{page:previewPage,onPageChange:p=>{previewPage=p;renderFillTools()},onDrop:(id,column,before,page)=>{if(busy)return;const from=draft.findIndex(x=>x.id===id);if(from<0)return;draft[from].column=column;previewPage=page;if(before&&before!==id){const [item]=draft.splice(from,1),index=draft.findIndex(x=>x.id===before);draft.splice(index<0?draft.length:index,0,item)}render()}},fillDraft)}
+ function refreshPreview(){renderFillTools();window.MarineExtras.newspaper(preview,newsPosts(),p=>openApp("post:"+p.id),dateLabel,newsCover,draft,{page:previewPage,onPageChange:p=>{previewPage=p;renderFillTools()},onDrop:(id,column,before,page)=>{if(busy)return;const from=draft.findIndex(x=>x.id===id);if(from<0)return;draft[from].column=column;previewPage=page;if(before&&before!==id){const [item]=draft.splice(from,1),index=draft.findIndex(x=>x.id===before);draft.splice(index<0?draft.length:index,0,item)}render()}},fillDraft,prefsDraft)}
  function render(){
-  list.replaceChildren();if(!draft.length)list.append(node("p","발행된 공개 보안기사가 없습니다.","ws-status"));
+  list.replaceChildren();const placedArticles=new Map(window.MarineExtras.buildNewsPages(newsPosts(),draft,prefsDraft,fillDraft).flatMap((pg,i)=>Object.entries(pg.slots).filter(([,type])=>type.startsWith("post:")).map(([side,type])=>[type,{page:i,side}])));if(!draft.length)list.append(node("p","발행된 공개 보안기사가 없습니다.","ws-status"));
   draft.forEach((entry,index)=>{const p=records.get(entry.id);if(!p)return;const row=node("section",null,"ws-news-edit-row"),title=node("strong",p.title),actions=node("div",null,"ws-news-edit-actions"),size=node("select"),column=node("select"),feature=node("label"),check=node("input"),breakLabel=node("label"),breakCheck=node("input"),up=button("↑",()=>reorder(index,index-1)),down=button("↓",()=>reorder(index,index+1));
    row.draggable=true;row.ondragstart=e=>{if(busy){e.preventDefault();return}draggedId=entry.id;e.dataTransfer.setData("text/plain",entry.id);e.dataTransfer.effectAllowed="move"};row.ondragend=()=>draggedId=null;row.ondragover=e=>{if(draggedId&&!busy){e.preventDefault();e.dataTransfer.dropEffect="move"}};row.ondrop=e=>{if(!draggedId)return;e.preventDefault();const from=draft.findIndex(x=>x.id===draggedId);draggedId=null;reorder(from,index)};
-   for(const [value,label] of [["auto","자동"],["large","대형"],["medium","중형"],["small","소형"]]){const o=node("option",label);o.value=value;size.append(o)}size.value=entry.size;size.setAttribute("aria-label",p.title+" 기사 크기");size.onchange=()=>{entry.size=size.value;refreshPreview()};
-   check.type="checkbox";check.checked=entry.featured;check.onchange=()=>{entry.featured=check.checked;refreshPreview()};feature.append(check,node("span","대표 기사"));
-   for(const [value,label] of [["auto","열 자동"],["left","왼쪽 열"],["right","오른쪽 열"]]){const o=node("option",label);o.value=value;column.append(o)}column.value=entry.column||"auto";column.setAttribute("aria-label",p.title+" 기사 열 위치");column.onchange=()=>{entry.column=column.value;refreshPreview()};
-   breakCheck.type="checkbox";breakCheck.checked=!!entry.newPage;breakCheck.onchange=()=>{entry.newPage=breakCheck.checked;refreshPreview()};breakLabel.append(breakCheck,node("span","새 지면 시작"));up.disabled=index===0;down.disabled=index===draft.length-1;up.setAttribute("aria-label","위로 이동");down.setAttribute("aria-label","아래로 이동");actions.append(up,down,size,column,feature,breakLabel);row.append(title,node("small",p.kind==="security"?"보안뉴스 · "+dateLabel(p.post.created_at):"해상 소식"),actions);if(p.kind==="security")row.append(button("기사 수정",()=>openApp("edit:"+entry.id)));list.append(row)
+   for(const [value,label] of [["auto","자동"],["large","대형"],["medium","중형"],["small","소형"]]){const o=node("option",label);o.value=value;size.append(o)}size.value=entry.size;size.setAttribute("aria-label",p.title+" 기사 크기");size.onchange=()=>{entry.size=size.value;render()};
+   check.type="checkbox";check.checked=entry.featured;check.onchange=()=>{entry.featured=check.checked;render()};feature.append(check,node("span","대표 기사"));
+   for(const [value,label] of [["auto","열 자동"],["left","왼쪽 열"],["right","오른쪽 열"]]){const o=node("option",label);o.value=value;column.append(o)}column.value=entry.column||"auto";column.setAttribute("aria-label",p.title+" 기사 열 위치");column.onchange=()=>{entry.column=column.value;render()};
+   breakCheck.type="checkbox";breakCheck.checked=!!entry.newPage;breakCheck.onchange=()=>{entry.newPage=breakCheck.checked;render()};breakLabel.append(breakCheck,node("span","새 지면 시작"));up.disabled=index===0;down.disabled=index===draft.length-1;up.setAttribute("aria-label","위로 이동");down.setAttribute("aria-label","아래로 이동");actions.append(up,down,size,column,feature,breakLabel);row.append(title,node("small",p.kind==="security"?"보안뉴스 · "+dateLabel(p.post.created_at):"해상 소식"),actions);
+   if(p.kind==="world"){
+    const visibility=node("label",null,"ws-news-visibility"),show=node("input");show.type="checkbox";show.checked=!entry.hidden;show.disabled=prefsDraft.mode==="security";show.onchange=()=>{entry.hidden=!show.checked;render()};
+    visibility.append(show,node("span",prefsDraft.mode==="security"?"보안기사 전용 모드에서 숨김":"신문에 이 해상 기사 표시"));row.append(visibility);row.classList.toggle("ws-news-hidden",entry.hidden||prefsDraft.mode==="security");
+   }else{
+    const placed=placedArticles.get("post:"+entry.id);
+    if(placed){row.append(node("small",String(placed.page+1).padStart(2,"0")+" 지면 · "+(placed.side==="left"?"왼쪽":"오른쪽")+" 소형 배치"),button("기본 기사 배치로 되돌리기",()=>{fillDraft=fillDraft.filter(x=>x.type!=="post:"+entry.id);render()}));for(const control of actions.querySelectorAll("button,input,select"))control.disabled=true;row.draggable=false}
+    row.append(button("기사 수정",()=>openApp("edit:"+entry.id)));
+   }
+   list.append(row)
   });refreshPreview()
  }
  render();
@@ -732,7 +756,7 @@ function mountNewsEditor(root){
  window.addEventListener("marine:records-refreshed",updated);
 }
 function mountNews(root){
- if(window.MarineExtras){window.MarineExtras.newspaper(root,newsPosts(),p=>openApp("post:"+p.id),dateLabel,newsCover,settings.newsLayout,null,settings.newsFill);return}
+ if(window.MarineExtras){window.MarineExtras.newspaper(root,newsPosts(),p=>openApp("post:"+p.id),dateLabel,newsCover,settings.newsLayout,null,settings.newsFill,settings.newsPrefs);return}
  root.textContent="신문을 불러올 수 없습니다.";
 }
 function mountProfile(root,cardOnly=false){

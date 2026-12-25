@@ -78,20 +78,32 @@ function orderedNewsEntries(posts,layout=[]){
  const entries=newsLayoutEntries(posts),byId=new Map(entries.map(x=>[x.id,x])),seen=new Set(),ordered=[];
  const saved=Array.isArray(layout)?layout:[];
  const hasWorld=saved.some(x=>x?.id?.startsWith("world:"));
- const add=(entry,option={})=>{if(!entry||seen.has(entry.id))return;seen.add(entry.id);ordered.push({...entry,size:["auto","large","medium","small"].includes(option.size)?option.size:"auto",featured:!!option.featured,newPage:!!option.newPage,column:["left","right"].includes(option.column)?option.column:"auto"})};
+ const add=(entry,option={})=>{if(!entry||seen.has(entry.id))return;seen.add(entry.id);ordered.push({...entry,size:["auto","large","medium","small"].includes(option.size)?option.size:"auto",featured:!!option.featured,newPage:!!option.newPage,column:["left","right"].includes(option.column)?option.column:"auto",hidden:entry.kind==="world"&&!!option.hidden})};
  for(const option of saved){const entry=byId.get(String(option?.id));add(entry,option);if(!hasWorld&&entry?.kind==="security")add(entries.find(x=>x.pairedId===entry.id))}
  for(const entry of entries)add(entry);
  return ordered;
 }
-function buildNewsPages(posts,layout=[]){
- const entries=orderedNewsEntries(posts,layout),world=window.MarineNewspaperArticles||[];
- const pages=[{lead:world[0]||null,cards:[]}];let units=0;
+function buildNewsPages(posts,layout=[],prefs={},fillLayout=[]){
+ const securityOnly=prefs.mode==="security",entries=orderedNewsEntries(posts,layout).filter(e=>e.kind==="security"||(!securityOnly&&!e.hidden)),world=window.MarineNewspaperArticles||[];
+ const pages=[{lead:securityOnly||prefs.lead===false?null:world[0]||null,cards:[]}];let units=0;
  for(const entry of entries){
   const weight=entry.featured||entry.size==="large"?1.5:entry.size==="small"?.75:1;
   const current=pages.at(-1);
   if((entry.newPage&&(current.cards.length||current.lead))||(current.cards.length&&(units+weight>6||current.cards.length>=6))){pages.push({lead:null,cards:[]});units=0}
   pages.at(-1).cards.push(entry);units+=weight;
  }
+ // A compact placement moves a real article out of its normal column, never duplicates it.
+ const ids=new Set(entries.filter(e=>e.kind==="security").map(e=>e.id)),placed=new Set();
+ for(const p of pages)p.slots={};
+ for(const x of fillLayout||[]){
+  if(!x||!Number.isInteger(x.page)||!pages[x.page]||!["left","right"].includes(x.column)||typeof x.type!=="string")continue;
+  const slots=pages[x.page].slots;if(Object.hasOwn(slots,x.column))continue;
+  if(x.type.startsWith("post:")){const id=x.type.slice(5);if(!ids.has(id)||placed.has(id))continue;placed.add(id);slots[x.column]=x.type;}
+  else if(!securityOnly)slots[x.column]=x.type;
+ }
+ for(const p of pages)p.cards=p.cards.filter(e=>!placed.has(e.id));
+ // Keep explicitly selected page numbers stable; remove trailing pages emptied by a move.
+ while(pages.length>1&&!pages.at(-1).lead&&!pages.at(-1).cards.length&&!Object.keys(pages.at(-1).slots).length)pages.pop();
  return pages;
 }
 function assignNewsColumns(cards){
@@ -103,10 +115,10 @@ function assignNewsColumns(cards){
  for(const entry of normalized){const side=entry.column==="auto"?(height.left<=height.right?"left":"right"):entry.column;columns[side].push(entry);if(entry.column==="auto")height[side]+=measure(entry)}
  return columns;
 }
-function newspaper(root,posts,open,dateLabel,coverUrl,layout=[],editor=null,fillLayout=[]){
+function newspaper(root,posts,open,dateLabel,coverUrl,layout=[],editor=null,fillLayout=[],prefs={}){
  newspaperCleanup.get(root)?.();
  let stopFill=()=>{};newspaperCleanup.set(root,()=>stopFill());
- const pages=buildNewsPages(posts,layout);let page=0,gesture=null,swiping=false,suppressUntil=0,draggedStory="";
+ const pages=buildNewsPages(posts,layout,prefs,fillLayout);let page=0,gesture=null,swiping=false,suppressUntil=0,draggedStory="";
  const paper=node("article","mx-news mx-news-grouped mx-news-editorial mx-news-two-column"),nav=node("div","mx-news-nav mx-swipe-nav"),counter=node("span");
  counter.setAttribute("aria-live","polite");nav.append(node("span",null,"‹ 지면을 좌우로 밀어 넘기기 ›"),counter);root.replaceChildren(paper,nav);
  paper.tabIndex=0;paper.setAttribute("aria-label","신문 지면. 좌우 화살표 키 또는 드래그로 넘기기");
@@ -139,7 +151,7 @@ function newspaper(root,posts,open,dateLabel,coverUrl,layout=[],editor=null,fill
   const link=button("전문 열람 ↗",()=>open(p));link.className="mx-news-read";body.append(link);box.append(img,body);return box;
  }
  function installFill(grid,cards){
-  const cols=[...grid.children],cardIds=new Set(cards.map(x=>x.id)),mode=col=>fillLayout.find(x=>x.page===page&&x.column===col.dataset.column)?.type||"auto";
+  const cols=[...grid.children],cardIds=new Set(cards.map(x=>x.id)),mode=col=>pages[page].slots[col.dataset.column]||(prefs.mode==="security"?"none":"auto");
   for(const col of cols){const choice=mode(col);if(choice!=="auto"&&choice!=="none"){const tile=fillTile(choice,cardIds);if(tile)col.append(tile)}}
   let raf=0,observer=null,disposed=false,last="";
   const height=col=>{const children=[...col.children].filter(x=>!x.classList.contains("mx-news-drop-hint"));const gap=parseFloat(getComputedStyle(col).rowGap)||0;return children.reduce((sum,x)=>sum+x.offsetHeight,0)+Math.max(0,children.length-1)*gap};
@@ -173,9 +185,9 @@ function newspaper(root,posts,open,dateLabel,coverUrl,layout=[],editor=null,fill
   stopFill();stopFill=()=>{};
   const {lead,cards}=pages[page];paper.replaceChildren();
   const head=node("header","mx-masthead"),folio=node("div","mx-news-folio");
-  folio.append(node("span",null,"종합 소식"),node("span",null,"제 "+String(page+1).padStart(2,"0")+" 지면"));head.append(folio,node("h1",null,"WORLD ECONOMY NEWS"));paper.append(head);
+  folio.append(node("span",null,prefs.mode==="security"?"보안 뉴스":"종합 소식"),node("span",null,"제 "+String(page+1).padStart(2,"0")+" 지면"));head.append(folio,node("h1",null,"WORLD ECONOMY NEWS"));paper.append(head);
   if(lead){const el=imaginary(lead,true);el.classList.add("mx-news-wide");paper.append(el)}
-  if(cards.length||fillLayout.some(x=>x.page===page&&x.type!=="none"&&x.type!=="auto")){
+  if(cards.length||Object.values(pages[page].slots).some(type=>type!=="none"&&type!=="auto")||editor){
    const grid=node("div","mx-newspaper-columns"),columns=assignNewsColumns(cards);
    for(const side of ["left","right"]){
     const col=node("section","mx-newspaper-column");col.dataset.column=side;
@@ -196,7 +208,8 @@ function newspaper(root,posts,open,dateLabel,coverUrl,layout=[],editor=null,fill
    }
    paper.append(grid);installFill(grid,cards);
   }
-  paper.append(node("div","mx-news-disclaimer","원작 사건을 바탕으로 재구성한 비공식 창작 신문입니다. 생활·경제·해군 기사의 세부 내용과 시점은 창작입니다."));
+  if(!lead&&!cards.length&&!Object.values(pages[page].slots).some(type=>type!=="none"&&type!=="auto")&&!editor)paper.append(node("p",null,"이 지면에 등록된 기사가 없습니다."));
+  if(prefs.mode!=="security")paper.append(node("div","mx-news-disclaimer","원작 사건을 바탕으로 재구성한 비공식 창작 신문입니다. 생활·경제·해군 기사의 세부 내용과 시점은 창작입니다."));
   counter.textContent=String(page+1).padStart(2,"0")+" / "+String(pages.length).padStart(2,"0");
  }
  function move(delta){

@@ -728,3 +728,17 @@
 @container (max-width:400px){#desktop .mx-news.mx-news-two-column .mx-news-filler{gap:5px}#desktop .mx-news.mx-news-two-column .mx-news-filler h3{font-size:12px}#desktop .mx-news.mx-news-two-column .mx-news-filler p{font-size:10px}}
 
 #desktop .mx-news.mx-news-two-column .mx-news-filler .mx-fill-image.mx-fill-photo{aspect-ratio:auto;image-rendering:auto}
+
+/* Keep the desktop news shortcut visible; the title and date are informational. */
+#desktop .ws-news-widget .ws-news-latest{display:grid;gap:4px;padding:7px 0 9px;border-bottom:1px solid var(--line)}
+#desktop .ws-news-widget .ws-news-latest-headline{display:flex;flex-wrap:nowrap;align-items:baseline;justify-content:flex-start;gap:7px;min-width:0}
+#desktop .ws-news-widget .ws-news-latest-title{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}
+#desktop .ws-news-widget .ws-news-latest-headline .ws-news-latest-date{display:inline!important;font-size:9px!important;font-weight:400!important;color:#7e8b83!important;white-space:nowrap;flex:0 0 auto;line-height:1.2;letter-spacing:0}
+#desktop[data-ui-mode="dark"] .ws-news-widget .ws-news-latest-headline .ws-news-latest-date{color:#a1b4b4!important}
+#desktop .ws-news-mode-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:8px}
+#desktop .ws-news-mode-tools label,#desktop .ws-news-visibility{display:flex;align-items:center;gap:6px}
+#desktop .ws-news-mode-tools label>span,#desktop .ws-news-fill-tools label>span{flex:none;white-space:nowrap}
+#desktop .ws-news-edit-row.ws-news-hidden{background:transparent}
+#desktop .ws-news-edit-row.ws-news-hidden>strong{opacity:.65}
+
+#desktop .ws-news-latest-summary{font-size:12px;line-height:1.5;color:var(--ink);opacity:.82;margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
