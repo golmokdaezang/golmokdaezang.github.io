@@ -126,7 +126,7 @@ async function loadConfig(){
   const publicRow=rows.find(x=>x.scope==="public");
   if(publicRow)settings=cleanSettings(publicRow.data);
   else if(admin&&localLoad())settings=cleanSettings(localLoad());
-  if(admin){const privateRow=rows.find(x=>x.scope==="private");privateData=privateRow?.data&&typeof privateRow.data==="object"?privateRow.data:{};privateData.events=cleanEvents(privateData.events);mail=window.MarineExtras?.cleanMail(privateData.mail)||[];privateNotes=cleanPrivateNotes(privateRow?.data?.notes);}
+  if(admin){const privateRow=rows.find(x=>x.scope==="private");privateData=privateRow?.data&&typeof privateRow.data==="object"?privateRow.data:{};privateData.events=cleanEvents(privateData.events);privateData.attendance=cleanAttendance(privateData.attendance);mail=window.MarineExtras?.cleanMail(privateData.mail)||[];privateNotes=cleanPrivateNotes(privateRow?.data?.notes);}
  }catch{
   sync=false;
   if(admin&&localLoad())settings=cleanSettings(localLoad());
@@ -146,9 +146,94 @@ function savePublic(){
 async function savePrivate(){
  if(!admin||!sync)throw Error("관리자 전용 공유 저장 설정이 아직 준비되지 않았습니다.");
  const snapshot={...privateData,notes:cleanPrivateNotes(privateNotes),mail:window.MarineExtras?.cleanMail(mail)||[]};
- privateChain=privateChain.catch(()=>{}).then(async()=>{await authenticate();check(await client.from(TABLE).upsert({scope:"private",data:snapshot},{onConflict:"scope"}))});
+ privateChain=privateChain.catch(()=>{}).then(async()=>{
+  await authenticate();
+  // Preserve attendance from another open tab/device before writing the existing private settings.
+  const row=check(await client.from(TABLE).select("data").eq("scope","private").maybeSingle());
+  snapshot.attendance=cleanAttendance([...(Array.isArray(row?.data?.attendance)?row.data.attendance:[]),...attendanceRecords()]);
+  check(await client.from(TABLE).upsert({scope:"private",data:snapshot},{onConflict:"scope"}));
+  privateData.attendance=snapshot.attendance;
+ });
  await privateChain;return "관리자 전용 기록 저장 완료";
 }
+// Attendance stays in the administrator-only private settings row.
+const attendanceDate=d=>newsWidgetDate(d).replaceAll(".","-");
+const attendanceTime=d=>new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(new Date(d));
+function cleanAttendance(raw){
+ const byDay=new Map();
+ for(const item of Array.isArray(raw)?raw:[]){
+  if(!item||typeof item.at!=="string"||!Number.isFinite(Date.parse(item.at)))continue;
+  const at=new Date(item.at).toISOString(),day=attendanceDate(at);
+  if(item.date!==day)continue;
+  const prev=byDay.get(day);
+  if(!prev||at<prev.at)byDay.set(day,{date:day,at,name:cleanText(item.name,40),rank:cleanText(item.rank,50)});
+ }
+ return [...byDay.values()].sort((a,b)=>b.date.localeCompare(a.date));
+}
+const attendanceRecords=()=>admin?cleanAttendance(privateData.attendance):[];
+let attendanceSheet=null,attendancePending=false,attendanceMonth="";
+function closeAttendance(){
+ if(!attendanceSheet||attendancePending)return;
+ const sheet=attendanceSheet;attendanceSheet=null;sheet.classList.add("is-leaving");
+ setTimeout(()=>sheet.remove(),320);
+}
+async function recordAttendance(){
+ if(!admin||!sync)throw Error("비공개 기록 저장 연결을 확인해 주세요.");
+ let result;
+ privateChain=privateChain.catch(()=>{}).then(async()=>{
+  await authenticate();
+  const row=check(await client.from(TABLE).select("data").eq("scope","private").maybeSingle());
+  const data=row?.data||{},records=cleanAttendance([...(Array.isArray(data.attendance)?data.attendance:[]),...attendanceRecords()]);
+  const now=new Date(),date=attendanceDate(now);
+  result=records.find(x=>x.date===date);
+  if(!result){
+   result={date,at:now.toISOString(),name:settings.name,rank:personnelRank?.rank||"미확인"};
+   records.unshift(result);
+   check(await client.from(TABLE).upsert({scope:"private",data:{...data,attendance:records}},{onConflict:"scope"}));
+  }
+  privateData.attendance=records;
+ });
+ await privateChain;return result;
+}
+function showAttendance(){
+ if(!admin||!ready||attendanceSheet||attendanceRecords().some(x=>x.date===attendanceDate(new Date())))return;
+ const sheet=node("section",null,"ws-attendance-sheet"),head=node("header",null,"ws-attendance-head"),fields=node("dl",null,"ws-attendance-fields");
+ sheet.setAttribute("aria-label","출근확인서");
+ head.append(node("small","해군본부 중앙 기록국"),node("h2","출근확인서"));
+ for(const [label,value] of [["소속","해군본부 중앙 기록국"],["성명",settings.name],["계급",personnelRank?.rank||"미확인"],["근무일",newsWidgetDate(new Date())]])fields.append(node("dt",label),node("dd",value));
+ const slot=button("",async()=>{
+  if(attendancePending||!admin)return;
+  attendancePending=true;slot.disabled=true;status.textContent="";
+  try{
+   const record=await recordAttendance();
+   slot.replaceChildren(node("span","출 근","ws-attendance-stamp-title"),node("small",record.date.replaceAll("-",".")),node("span","확 인","ws-attendance-stamp-foot"));
+   slot.classList.add("is-stamped");slot.setAttribute("aria-label","출근 확인 완료");
+   fields.lastElementChild.textContent=record.date.replaceAll("-",".");
+   const stats=MarineWindows.get("stats");if(stats&&activityTab==="attendance")mountActivity(stats.content);
+   setTimeout(closeAttendance,1050);
+  }catch(e){status.textContent="저장 실패 · 다시 도장을 찍어 주세요.";slot.disabled=false}
+  finally{attendancePending=false}
+ },"ws-attendance-slot");
+ slot.append(node("span","도장"),node("small","(인)"));slot.setAttribute("aria-label","출근 도장 찍기");
+ const seal=node("div",null,"ws-attendance-seal"),status=node("p","","ws-attendance-status");status.setAttribute("role","status");
+ seal.append(slot);sheet.append(head,fields,seal,status);$("work").append(sheet);attendanceSheet=sheet;
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&attendanceSheet&&!attendancePending)closeAttendance()});
+function mountAttendance(root){
+ if(!admin)return;
+ const today=attendanceDate(new Date()),month=attendanceMonth||today.slice(0,7),rows=attendanceRecords().filter(x=>x.date.startsWith(month+"-"));
+ const bar=node("div",null,"ws-attendance-register-head"),monthLabel=node("strong",month.replace("-","년 ")+"월");
+ const move=n=>{const [y,m]=month.split("-").map(Number),d=new Date(Date.UTC(y,m-1+n,1));attendanceMonth=d.toISOString().slice(0,7);mountAttendance(root)};
+ const next=button("▶",()=>move(1));next.disabled=month>=today.slice(0,7);
+ bar.append(button("◀",()=>move(-1)),monthLabel,next);
+ const summary=node("p","출근 확인 "+rows.length+"일","ws-status"),table=node("table",null,"ws-attendance-register"),head=node("thead"),tr=node("tr"),body=node("tbody");
+ for(const label of ["날짜","출근 시각","확인"])tr.append(node("th",label));head.append(tr);table.append(head,body);
+ for(const record of [...rows].reverse()){const line=node("tr");line.append(node("td",record.date.replaceAll("-",".")),node("td",attendanceTime(record.at)),node("td","출근","ws-attendance-record-mark"));body.append(line)}
+ root.replaceChildren(bar,summary,table);
+ if(!rows.length)root.append(node("p","이번 달 출근 기록이 없습니다.","ws-status"));
+ if(!attendanceRecords().some(x=>x.date===today))root.append(button("오늘 출근확인서 열기",showAttendance));
+}
+
 async function updateMail(next){if(!admin||!sync)throw Error("관리자 전용 공유 저장 설정이 필요합니다.");const prev=mail;mail=window.MarineExtras.cleanMail(next);try{await savePrivate();renderIcons();window.dispatchEvent(new CustomEvent("marine:missions-changed"))}catch(e){mail=prev;throw e}}
 // Local, fictional discharge applications. Different stores for owner and visitors.
 let dischargeState={records:[],mail:[]};
@@ -862,8 +947,9 @@ function openActivityTab(tab){activityTab=tab;const app=MarineWindows.get("stats
 async function mountActivity(root){
  if(!admin){window.MarineExtras.stats(root,posts,settings.missions||[],dateLabel);return}
  const nav=node("nav",null,"ws-activity-tabs"),area=node("div",null,"ws-activity-area");root.replaceChildren(nav,area);
- for(const [key,title] of [["monthly","월별 활동"],["activity","활동 기록"],["reward","공적 기록"],["promotion","진급 이력"]]){const b=button(title,()=>{activityTab=key;mountActivity(root)});b.setAttribute("aria-pressed",String(activityTab===key));nav.append(b)}
+ for(const [key,title] of [["monthly","월별 활동"],["activity","활동 기록"],["reward","공적 기록"],["promotion","진급 이력"],["attendance","출근부"]]){const b=button(title,()=>{activityTab=key;mountActivity(root)});b.setAttribute("aria-pressed",String(activityTab===key));nav.append(b)}
  const tab=activityTab;
+ if(tab==="attendance"){mountAttendance(area);return}
  if(tab==="monthly"){window.MarineExtras.stats(area,posts,settings.missions||[],dateLabel);return}
  if(tab==="activity"){
   const old=node("section",null,"ws-activity-log");old.append(node("h3","활동 기록"));area.append(old);
@@ -1024,6 +1110,17 @@ function mountNotes(root){
  function render(){form.replaceChildren(section(false));if(sync)form.append(section(true))}
  render();
 }
+const searchPeekSprites=new Map([["사카즈키","akainu"],["보르살리노","kizaru"],["쿠잔","aokiji"]]);
+function internetPeek(root,raw){
+ const win=root.closest(".mw-window");if(!win)return;
+ win.querySelector(".ws-search-peek")?.remove();
+ const sprite=searchPeekSprites.get(raw.trim());if(!sprite)return;
+ const peek=node("div",null,"ws-search-peek"),face=node("span",null,"ws-search-peek-sprite");
+ peek.setAttribute("aria-hidden","true");face.style.backgroundImage='url("/assets/images/marine-pets/'+sprite+'.png?v=2")';
+ peek.append(face);win.append(peek);
+ const cleanup=()=>peek.remove();
+ peek.addEventListener("animationend",cleanup,{once:true});setTimeout(cleanup,2050);
+}
 function mountInternet(root){
  const chrome=node("div",null,"ws-browser-chrome"),tab=node("div",null,"ws-browser-tab");tab.append(icon("globe",true),node("span","Marine Internet"),node("span","×","ws-browser-tab-x"));
  const nav=node("div",null,"ws-browser-nav"),address=node("input");address.readOnly=true;address.value="marine://search";address.setAttribute("aria-label","현재 페이지 주소");
@@ -1051,7 +1148,7 @@ function mountInternet(root){
   for(const p of posts.filter(p=>p.is_public===true&&(p.title.toLowerCase().includes(query)||postCategory(p).toLowerCase().includes(query))))result(p.title,[postCategory(p),dateLabel(p.created_at)].join(" · "),()=>openApp("post:"+p.id));
   if(!results.children.length)results.append(node("p","등록된 검색 결과가 없습니다.","ws-status"));
  }
- bar.onsubmit=e=>{e.preventDefault();render(input.value,true)};render("",true);
+ bar.onsubmit=e=>{e.preventDefault();const query=input.value;render(query,true);internetPeek(root,query)};render("",true);
 }
 const eggFiles=[
  ["퇴근신청서.txt","퇴근 신청서를 발견했습니다. 인터넷에서 ‘퇴근’을 검색해 보세요."]
@@ -1194,7 +1291,7 @@ async function init(){
   renderIcons();widgets();buildMenu();ready=true;refreshDrawer();mountSummonHatch();processDischarges();setInterval(processDischarges,1000);try{nightMode(sessionStorage.getItem("marine-night-mode")==="dark")}catch{nightMode(false)}
   client.auth.onAuthStateChange((_event,session)=>{if(ready&&((admin&&session?.user?.id!==ADMIN_UID)||(!admin&&session?.user?.id===ADMIN_UID))){ready=false;$("desktop").hidden=true;location.reload()}});
   if(window.MarineBoot)await window.MarineBoot.finish();else $("boot-screen").hidden=true;
-  window.MarineExtras?.announce($("desktop"),settings.announcements||["오늘도 정상적으로 출근하셨습니다."]);pendingRewards();checkScheduleMails();
+  window.MarineExtras?.announce($("desktop"),settings.announcements||["오늘도 정상적으로 출근하셨습니다."]);pendingRewards();checkScheduleMails();if(admin)showAttendance();
   try{window.MarinePets?.start($("work"),settings.pets,admin)}catch(e){console.warn("캐릭터 모듈 시작 실패",e)}
  }catch(e){$("desktop").hidden=true;$("boot-status").textContent="시스템을 시작하지 못했습니다. "+e.message;$("retry").hidden=false;$("boot-screen").classList.add("boot-error")}
 }

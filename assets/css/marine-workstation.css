@@ -742,3 +742,37 @@
 #desktop .ws-news-edit-row.ws-news-hidden>strong{opacity:.65}
 
 #desktop .ws-news-latest-summary{font-size:12px;line-height:1.5;color:var(--ink);opacity:.82;margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+
+/* Administrator attendance slip: one paper, one stamp. */
+#desktop .ws-attendance-sheet{position:absolute;z-index:100002;bottom:12px;left:50%;width:min(360px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;box-sizing:border-box;background:#efe9d5;color:#354750;border:2px solid #425760;box-shadow:5px 5px #1d343b70;padding:20px 24px 14px;animation:ws-attendance-in .42s cubic-bezier(.18,.8,.25,1) both}
+#desktop .ws-attendance-head{text-align:center;border-bottom:3px double #85908a;padding:0 0 11px}
+#desktop .ws-attendance-head small{font-size:11px;letter-spacing:.06em;color:#65716c}
+#desktop .ws-attendance-head h2{font:700 24px/1.5 var(--pfont);margin:4px 0 0;letter-spacing:.18em}
+#desktop .ws-attendance-fields{display:grid;grid-template-columns:65px minmax(0,1fr);margin:14px 0 0;border-top:1px solid #a4a899;font-size:13px}
+#desktop .ws-attendance-fields dt,#desktop .ws-attendance-fields dd{margin:0;padding:7px 5px;border-bottom:1px solid #a4a899;overflow-wrap:anywhere}
+#desktop .ws-attendance-fields dt{color:#65716c}
+#desktop .ws-attendance-seal{display:flex;justify-content:flex-end;padding:13px 0 2px}
+#desktop .ws-attendance-slot{display:grid;place-content:center;justify-items:center;gap:1px;width:84px;height:84px;border:1px dashed #8f9a94;border-radius:0;background:transparent;color:#77837b;box-shadow:none;line-height:1.3;font:13px var(--pfont);padding:4px}
+#desktop .ws-attendance-slot small{font-size:10px}
+#desktop .ws-attendance-slot:not(:disabled):hover{background:#dedbc8;border-color:#586e68;cursor:pointer}
+#desktop .ws-attendance-slot.is-stamped{border:3px double #a54e42;border-radius:50%;color:#a54e42;opacity:1;background:transparent;animation:ws-stamp-hit .48s steps(5,end) both}
+#desktop .ws-attendance-stamp-title{font-weight:bold;font-size:17px}
+#desktop .ws-attendance-stamp-foot{font-size:11px;border-top:1px solid currentColor;padding-top:2px}
+#desktop .ws-attendance-status{margin:0;font-size:11px;color:#9e4b40}
+#desktop .ws-attendance-status:empty{display:none}
+#desktop .ws-attendance-sheet.is-leaving{animation:ws-attendance-out .3s ease-in both;pointer-events:none}
+@keyframes ws-attendance-in{from{transform:translate(-50%,calc(100% + 18px))}to{transform:translate(-50%,0)}}
+@keyframes ws-attendance-out{from{transform:translate(-50%,0)}to{transform:translate(-50%,calc(100% + 18px))}}
+#desktop .ws-activity-tabs{flex-wrap:wrap}
+#desktop .ws-attendance-register-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0}
+#desktop .ws-attendance-register{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+#desktop .ws-attendance-register th,#desktop .ws-attendance-register td{border:1px solid var(--line);padding:7px 9px;font-size:12px}
+#desktop .ws-attendance-register th{background:var(--head);font-weight:normal}
+#desktop .ws-attendance-record-mark{color:#a85d4e}
+#desktop[data-ui-mode="dark"] .ws-attendance-record-mark{color:#e0a395}
+
+/* One temporary sprite peeks from the Internet window edge; no pet AI changes. */
+#desktop .ws-search-peek{position:absolute;right:0;top:105px;width:42px;height:52px;overflow:hidden;pointer-events:none;z-index:5}
+#desktop .ws-search-peek-sprite{display:block;width:40px;height:48px;background-size:720px 192px;background-position:0 0;background-repeat:no-repeat;image-rendering:pixelated;animation:ws-search-peek 1.85s cubic-bezier(.2,.7,.3,1) both;filter:drop-shadow(1px 1px 0 #253e4350)}
+@keyframes ws-search-peek{0%{transform:translateX(100%)}22%,72%{transform:translateX(12%)}100%{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){#desktop .ws-attendance-sheet{animation:none;transform:translateX(-50%)}#desktop .ws-attendance-sheet.is-leaving{visibility:hidden}#desktop .ws-attendance-slot.is-stamped{animation:none;transform:rotate(-5deg)}#desktop .ws-search-peek-sprite{animation:none;transform:translateX(12%)}}
