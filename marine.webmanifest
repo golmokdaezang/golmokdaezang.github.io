@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "MARINE OS",
+  "short_name": "MARINE OS",
+  "lang": "ko",
+  "description": "중앙 기록보관소",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#4b6571",
+  "theme_color": "#4b6571",
+  "icons": [
+    {"src": "/assets/images/marine-os/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/assets/images/marine-os/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/assets/images/marine-os/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

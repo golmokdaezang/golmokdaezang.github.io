@@ -2,8 +2,11 @@
 <html data-ui-page="os" lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>MARINE OS | 골목대장의 기록보관소</title>
+<link rel="manifest" href="/marine.webmanifest?v=1">
+<meta name="theme-color" content="#4b6571">
+<link rel="apple-touch-icon" href="/assets/images/marine-os/app-icon-192.png">
 <style>
 
         :root {
@@ -393,6 +396,7 @@
 <link rel="stylesheet" href="/assets/css/marine-pixel-font.css?v=1">
 <link rel="stylesheet" href="/assets/css/marine-cursor.css?v=1">
 <script defer src="/assets/js/marine-cursor.js?v=1"></script>
+<link rel="stylesheet" href="/assets/css/marine-mobile.css?v=1">
 </head>
 <body>
 <section id="boot-screen" aria-label="MARINE OS 시작 화면">
@@ -419,6 +423,7 @@
   <header id="systemHeader">
     <div><div class="system-title">MARINE OS</div><div id="departmentTop" class="small">해군본부 중앙 기록국</div></div>
     <div class="spacer"></div>
+    <button id="marineMobileWidgets" type="button" aria-controls="work-widgets" aria-expanded="false" hidden>업무</button>
     <div id="systemIdentity"><div id="commanderTop">공개 열람</div><div id="rankTop" class="small">개인 블로그</div></div>
   </header>
   <main id="work" aria-label="MARINE OS 바탕화면"><div id="work-mark" aria-hidden="true" hidden></div><div id="work-grid" aria-label="바탕화면 아이콘"></div><aside id="work-widgets"></aside><div id="work-menu" hidden></div></main>
@@ -442,13 +447,14 @@
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.3.1/dist/purify.min.js"></script>
 <script src="/assets/js/marine-windows.js?v=7"></script>
 <script src="/assets/js/report-files.js?v=20261224-news"></script>
-<script src="/assets/js/marine-audio.js?v=4"></script>
+<script src="/assets/js/marine-audio.js?v=5"></script>
 <script src="/assets/js/marine-weather.js?v=4"></script>
-<script src="/assets/js/marine-pets.js?v=20"></script>
-<script src="/assets/js/marine-missions.js?v=3"></script>
+<script src="/assets/js/marine-pets.js?v=21"></script>
+<script src="/assets/js/marine-missions.js?v=4"></script>
 <script src="/assets/js/marine-newspaper-data.js?v=1"></script>
 <script src="/assets/js/marine-extras.js?v=20"></script>
-<script src="/assets/js/marine-phone.js?v=1"></script>
-<script src="/assets/js/marine-workstation.js?v=40"></script>
+<script src="/assets/js/marine-pwa.js?v=1"></script>
+<script src="/assets/js/marine-phone.js?v=2"></script>
+<script src="/assets/js/marine-workstation.js?v=41"></script>
 </body>
 </html>

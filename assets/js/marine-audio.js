@@ -10,6 +10,10 @@ const last=new Map(),controls=new Set();
 const tracks={a:"조용한 레트로 기록실",c:"잔잔한 전자 작업실",d:"포근한 픽셀 사무실",e:"눈 오는 밤",f:"비 오는 기록실",g:"잔잔한 바다"},order=Object.keys(tracks);
 const characterCues=new Set(["lift","land","grip","climb","paper","scraps","shred","chair"]);
 let music=null,cycleCurrent="a",normalCurrent="a",gesture=false,lastSpecific=-Infinity;
+const PLAYBACK_KEY="marine-audio-position-v1";let checkpoint=null,restorePending=false,lastCheckpoint=0;
+try{const c=JSON.parse(sessionStorage.getItem(PLAYBACK_KEY)||"null");if(c&&c.mode===prefs.musicTrack&&order.includes(c.track)&&Number.isFinite(c.time)&&c.time>=0&&Date.now()-c.at<86400000){checkpoint=c;if(order.includes(c.cycle))cycleCurrent=c.cycle;if(["a","c","d"].includes(c.normal))normalCurrent=c.normal}}catch{}
+function savePosition(force=false){if(!music||restorePending||!music.dataset.track||!Number.isFinite(music.currentTime)||music.readyState<1)return;if(!force&&Date.now()-lastCheckpoint<3000)return;lastCheckpoint=Date.now();try{sessionStorage.setItem(PLAYBACK_KEY,JSON.stringify({mode:prefs.musicTrack,track:music.dataset.track,time:music.currentTime,normal:normalCurrent,cycle:cycleCurrent,at:Date.now()}))}catch{}}
+window.addEventListener("pagehide",()=>savePosition(true));
 const weatherTracks={snow:"e",rain:"f",sea:"g"},normalOrder=["a","c","d"];
 function musicChoice(){const mode=window.MarineWeather?.get?.().mode||"off",track=prefs.musicTrack;
  if(track==="weather")return weatherTracks[mode]?{next:weatherTracks[mode]}:{next:normalCurrent,list:normalOrder};
@@ -18,10 +22,10 @@ function musicChoice(){const mode=window.MarineWeather?.get?.().mode||"off",trac
 }
 function clampVolume(v,fallback=0){return Number.isFinite(Number(v))?Math.max(0,Math.min(100,Number(v))):fallback}
 function syncMusic(){
- if(!prefs.musicEnabled||!prefs.musicVolume||document.hidden ){music?.pause();return}
+ if(!prefs.musicEnabled||!prefs.musicVolume||document.hidden ){savePosition(true);music?.pause();return}
  const {next,list}=musicChoice();
- if(!music){music=new Audio();music.preload="none";music.addEventListener("ended",()=>{const choice=musicChoice();if(!choice.list)return;const n=choice.list[(choice.list.indexOf(choice.next)+1)%choice.list.length];if(prefs.musicTrack==="weather")normalCurrent=n;else cycleCurrent=n;syncMusic()})}
- if(music.dataset.track!==next){music.dataset.track=next;music.src="/assets/audio/marine/"+next+".mp3?v=3"}
+ if(!music){music=new Audio();music.preload="metadata";music.addEventListener("timeupdate",()=>savePosition());music.addEventListener("loadedmetadata",()=>{if(restorePending){const at=checkpoint?.time||0;try{music.currentTime=Math.min(at,Math.max(0,(music.duration||at)-0.2))}catch{}restorePending=false;checkpoint=null}});music.addEventListener("ended",()=>{const choice=musicChoice();if(!choice.list)return;const n=choice.list[(choice.list.indexOf(choice.next)+1)%choice.list.length];if(prefs.musicTrack==="weather")normalCurrent=n;else cycleCurrent=n;syncMusic()})}
+ if(music.dataset.track!==next){restorePending=!!checkpoint&&checkpoint.track===next;if(!restorePending)checkpoint=null;music.dataset.track=next;music.src="/assets/audio/marine/"+next+".mp3?v=3"}
  music.loop=!list;music.volume=prefs.musicVolume/100;
  if(music.paused){Promise.resolve(music.play()).catch(()=>{}).finally(()=>{if(!prefs.musicEnabled||document.hidden||!prefs.musicVolume)music.pause()})}
 }

@@ -8,7 +8,7 @@ const toBytes=value=>{const s=atob(value.replace(/-/g,"+").replace(/_/g,"/").pad
 const opts=[["mail","새 우편"],["mission","임무 마감 전날·당일"],["contact","상급자 연락"],["details","잠금화면에 우편 제목·임무 이름 표시"]];
 function mount(root,client){
  root.className="ws-form";root.append(el("h3","휴대폰 알림"));
- const note=el("p","휴대폰 Chrome에서 관리자 로그인 후 알림을 허용하세요. 블로그를 닫아도 발송 서버가 켜져 있으면 알림을 받을 수 있습니다.");
+ const note=el("p","MARINE OS 앱 또는 휴대폰 브라우저에서 관리자 로그인 후 알림을 허용하세요. 블로그를 닫아도 발송 서버가 켜져 있으면 알림을 받을 수 있습니다.");
  const status=el("p","설정을 불러오는 중…");status.setAttribute("role","status");root.append(note,status);
  const values={};for(const [key,label] of opts){const line=el("label"),c=el("input");c.type="checkbox";c.checked=key!=="details";line.style.display="flex";line.append(c,el("span",label));root.append(line);values[key]=c}
  const enable=el("button","이 휴대폰 알림 켜기 / 설정 저장"),test=el("button","테스트 알림 보내기"),disable=el("button","이 기기 알림 끄기"),history=el("div");for(const b of [enable,test,disable])b.type="button";root.append(enable,test,disable,el("h3","최근 연락 기록"),history);
@@ -21,12 +21,12 @@ function mount(root,client){
  async function fetchStatus(){if(!supports()){status.textContent="이 브라우저는 웹 푸시를 지원하지 않습니다. HTTPS Chrome에서 열어 주세요.";enable.disabled=true;return}
  try{reg=await registration();const sub=await reg.pushManager.getSubscription();if(!sub){status.textContent="이 기기의 알림이 꺼져 있습니다.";return}
  const data=await invoke({op:"status",endpoint:sub.endpoint});active=data.active?sub:null;
- if(active){for(const [k] of opts)values[k].checked=!!data.settings[k];renderHistory(data.history);status.textContent=Notification.permission==="granted"?"이 기기의 휴대폰 알림이 켜져 있습니다.":"Chrome 알림 권한이 차단되어 있습니다."}else status.textContent="이 기기는 발송 서버에 등록되어 있지 않습니다.";
+ if(active){for(const [k] of opts)values[k].checked=!!data.settings[k];renderHistory(data.history);status.textContent=Notification.permission==="granted"?"이 기기의 휴대폰 알림이 켜져 있습니다.":"기기 알림 권한이 차단되어 있습니다."}else status.textContent="이 기기는 발송 서버에 등록되어 있지 않습니다.";
  }catch(e){status.textContent=e.message}finally{setBusy(false)}}
  enable.onclick=async()=>{if(busy)return;setBusy(true);try{
   if(!supports())throw Error("HTTPS Chrome에서 열어 주세요.");
   const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
-  if(permission!=="granted")throw Error("Chrome 사이트 권한에서 알림을 허용해 주세요.");
+  if(permission!=="granted")throw Error("앱 또는 브라우저의 알림 권한을 허용해 주세요.");
   const key=await invoke({op:"key"});reg=await registration();await navigator.serviceWorker.ready;
   let sub=await reg.pushManager.getSubscription();const bytes=toBytes(key.publicKey);
   if(sub?.options?.applicationServerKey&&String(new Uint8Array(sub.options.applicationServerKey))!==String(bytes)){await sub.unsubscribe();sub=null}

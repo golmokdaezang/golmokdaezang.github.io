@@ -609,7 +609,7 @@ function searchTools(query,root,onPlace){
   const clean=()=>{if(searchGrab?.handle===handle){searchGrab.ghost?.remove();searchGrab=null}};
   handle.addEventListener("pointerdown",e=>{if(e.button!==0||toolDrag||drag||paperDrag||searchGrab)return;e.preventDefault();searchGrab={id:e.pointerId,x:e.clientX,y:e.clientY,handle,ghost:null};try{handle.setPointerCapture(e.pointerId)}catch{}});
   handle.addEventListener("pointermove",e=>{const d=searchGrab;if(d?.handle!==handle||d.id!==e.pointerId)return;if(!d.ghost&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<5)return;if(!d.ghost){d.ghost=elt("div","mp-paper-ghost");d.ghost.append(toolArt(kind));document.body.append(d.ghost)}d.ghost.style.left=e.clientX+"px";d.ghost.style.top=e.clientY+"px"});
-  handle.addEventListener("pointerup",e=>{const d=searchGrab;if(d?.handle!==handle||d.id!==e.pointerId)return;const moved=!!d.ghost;clean();if(!moved)return;const hit=document.elementFromPoint(e.clientX,e.clientY),point=pointInLayer(e.clientX,e.clientY),pet=hitPet(e.clientX,e.clientY),bar=hit?.closest("#taskbar");if(!point||(!pet&&!bar&&(!hit?.closest("#work")||hit.closest(".mw-window")))){status.textContent="바탕화면에 놓아 주세요.";return}const t=spawnTool(kind,point.x);if(t&&pet)giveTool(pet,t);if(bar)onPlace?.();status.textContent=t?TOOL_NAMES[kind]+" 꺼냄":"지금 청소 중입니다."});
+  handle.addEventListener("pointerup",e=>{const d=searchGrab;if(d?.handle!==handle||d.id!==e.pointerId)return;const moved=!!d.ghost;clean();if(!moved){if(e.pointerType==="touch"&&spawnTool(kind))onPlace?.();return;}const hit=document.elementFromPoint(e.clientX,e.clientY),point=pointInLayer(e.clientX,e.clientY),pet=hitPet(e.clientX,e.clientY),bar=hit?.closest("#taskbar");if(!point||(!pet&&!bar&&(!hit?.closest("#work")||hit.closest(".mw-window")))){status.textContent="바탕화면에 놓아 주세요.";return}const t=spawnTool(kind,point.x);if(t&&pet)giveTool(pet,t);if(bar)onPlace?.();status.textContent=t?TOOL_NAMES[kind]+" 꺼냄":"지금 청소 중입니다."});
   handle.addEventListener("pointercancel",clean);handle.addEventListener("lostpointercapture",clean);handle.addEventListener("click",e=>{if(e.detail===0&&spawnTool(kind))onPlace?.()});
  }
  list.append(status);root.append(list);return true;
@@ -626,7 +626,7 @@ function searchPaper(query,root,onPlace){
   if(!d.ghost){d.ghost=elt("div","mp-paper-ghost");d.ghost.append(paperIcon());document.body.append(d.ghost)}d.ghost.style.left=e.clientX+"px";d.ghost.style.top=e.clientY+"px";
  });
  handle.addEventListener("pointerup",e=>{
-  const d=searchGrab;if(d?.handle!==handle||d.id!==e.pointerId)return;const moved=!!d.ghost;cleanup();if(!moved)return;
+  const d=searchGrab;if(d?.handle!==handle||d.id!==e.pointerId)return;const moved=!!d.ghost;cleanup();if(!moved){if(e.pointerType==="touch"&&spawnPaper())onPlace?.();return;}
   const hit=document.elementFromPoint(e.clientX,e.clientY),r=layer?.getBoundingClientRect();if(!r)return;
   const bar=!!hit?.closest("#taskbar"),desktop=!!hit?.closest("#work")&&!hit?.closest(".mw-window");
   if(!bar&&!desktop){status.textContent="바탕화면에 놓아 주세요.";return}
@@ -670,7 +670,7 @@ function searchFood(query,root,onPlace){
    grab.ghost.style.left=e.clientX+"px";grab.ghost.style.top=e.clientY+"px";
   });
   handle.addEventListener("pointerup",e=>{
-   if(!grab||grab.id!==e.pointerId)return;const moved=!!grab.ghost;removeGhost();if(!moved)return;
+   if(!grab||grab.id!==e.pointerId)return;const moved=!!grab.ghost;removeGhost();if(!moved){if(e.pointerType==="touch"&&spawnFood(key))onPlace?.();return;}
    const hit=document.elementFromPoint(e.clientX,e.clientY),r=layer?.getBoundingClientRect();if(!r)return;
    const taskbar=!!hit?.closest("#taskbar"),desktop=!!hit?.closest("#work")&&!hit?.closest(".mw-window");
    if(!desktop&&!taskbar){status.textContent="바탕화면에 놓아 주세요.";return}
@@ -683,5 +683,5 @@ function searchFood(query,root,onPlace){
  }
  list.append(status);root.append(list);return true;
 }
-window.MarinePets={clean,start,mountSettings,notify,searchFood,searchPaper,searchTools,summon,weather,weatherChanged};
+window.MarinePets={clean,start,mountSettings,notify,searchFood,searchPaper,searchTools,summon,weather,weatherChanged,updateMode:(settings,isAdmin)=>{admin=!!isAdmin;setPublic(settings)}};
 })();

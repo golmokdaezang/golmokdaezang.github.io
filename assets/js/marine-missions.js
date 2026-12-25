@@ -31,5 +31,5 @@ function start(work,options){if(board)return;opts=options;board=node("aside","mm
  const finish=(e,cancel=false)=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;rope.classList.remove("mm-grab");state(cancel?d.was:!d.moved?!d.was:d.start+e.clientY-d.y>d.h*.4);try{if(rope.hasPointerCapture(e.pointerId))rope.releasePointerCapture(e.pointerId)}catch{}};
  rope.onpointerup=e=>finish(e);rope.onpointercancel=e=>finish(e,true);rope.onlostpointercapture=e=>finish(e,true);
 }
-window.MarineMissions={clean,start,forDate:d=>data().filter(x=>x.date===d),toggle};
+window.MarineMissions={clean,start,forDate:d=>data().filter(x=>x.date===d),toggle,refresh:render,open:()=>{render();state(true)}};
 })();

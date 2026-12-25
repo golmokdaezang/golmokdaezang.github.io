@@ -15,7 +15,9 @@ let client,admin=false,ready=false,sync=false,settings=defaults(),privateNotes=[
 const openIds=new Set();
 let newsMeta=new Map();
 let trashedBooks=[],trashedPosts=[],archiveDrag=null,cutItem=null,archiveBusy=false;
-const FRAMES={write:["문서 작성","/blog/write/"],manage:["기록물 관리","/blog/admin/"],order:["문서 편철","/blog/order/"],design:["분류 디자인","/blog/design/"]};
+const FRAMES={write:["문서 작성","/blog/write/"],manage:["기록물 관리","/blog/admin/"]};
+const compact=()=>matchMedia("(max-width: 650px)").matches;
+let loginBusy=false, phonePending=new URLSearchParams(location.search).get("phone")||"", missionOptions;
 const fixed=[
  ["read","기록보관소","archive"],["news","보안 뉴스","news"],["calendar","달력","calendar"],["profile","인사기록","card"],["resume","이력서","resume"],["internet","인터넷","globe"],["notes","메모장","note"],["settings","환경 설정","settings"],["trash","휴지통","trash"],["summon","대장님 부르기","warning"],["mail","본부 우편함","mail"],["stats","활동통계","stats"],["terminal","터미널","terminal"]
 ];
@@ -119,6 +121,50 @@ async function authenticate(){
  if(r.error||r.data?.user?.id!==ADMIN_UID)throw Error("관리자 로그인이 필요합니다.");
  return r.data.user;
 }
+
+function mountLogin(root){
+ const form=node("form",null,"ws-form ws-login-form"),status=node("p","","ws-status");status.setAttribute("role","status");
+ const email=field(form,"이메일",""),password=field(form,"비밀번호","");email.type="email";email.required=true;email.autocomplete="username";password.type="password";password.required=true;password.autocomplete="current-password";
+ const submit=node("button","로그인");submit.type="submit";form.append(submit,status);root.replaceChildren(form);
+ form.onsubmit=async e=>{
+  e.preventDefault();if(loginBusy||admin)return;loginBusy=true;submit.disabled=true;status.textContent="인증 중…";
+  let signedIn=false;
+  try{
+   const result=check(await client.auth.signInWithPassword({email:email.value.trim(),password:password.value}));password.value="";
+   if(result?.user?.id!==ADMIN_UID){await client.auth.signOut();throw Error("관리자 계정이 아닙니다.")}
+   signedIn=true;
+   await authenticate();
+   // Keep the top-level document and its Audio object alive during login.
+   // First close visitor-mode windows so they cannot retain old permissions or stale data.
+   await MarineWindows.closeAll();
+   if([...openIds].some(id=>MarineWindows.get(id)))throw Error("열린 창을 닫은 후 다시 로그인해 주세요.");
+   ready=false;admin=true;
+   await Promise.all([loadConfig(),loadData()]);loadDischarge();
+   await authenticate();
+   const rank=await client.from("marine_personnel").select("rank,merit_points,promotion_threshold").eq("user_id",ADMIN_UID).maybeSingle();if(!rank.error)personnelRank=rank.data;
+   $("commanderTop").textContent="관리자 모드";$("loginButton").hidden=true;$("exit").hidden=false;
+   if(missionOptions){missionOptions.admin=true;window.MarineMissions?.refresh?.()}
+   window.MarinePets?.updateMode?.(settings.pets,true);
+   renderIcons();widgets();buildMenu();ready=true;refreshDrawer();window.MarineAudio?.auth(true);pendingRewards();checkScheduleMails();showAttendance();routePhone();
+  }catch(err){
+   if(signedIn){await client.auth.signOut().catch(()=>{});if(admin){$("desktop").hidden=true;location.reload();return}}
+   const message="로그인하지 못했습니다. "+(err?.message||"계정을 확인해 주세요.");if(status.isConnected)status.textContent=message;else alert(message);password.value="";
+  }finally{loginBusy=false;submit.disabled=false}
+ };
+}
+function routePhone(kind){
+ if(["mail","mission","contact","test"].includes(kind))phonePending=kind==="test"?"contact":kind;
+ if(!ready||!["mail","mission","contact"].includes(phonePending))return;
+ if(!admin){openApp("login");return}
+ const target=phonePending;phonePending="";
+ try{const u=new URL(location.href);u.searchParams.delete("phone");history.replaceState(null,"",u)}catch{}
+ if(target==="mail"){openApp("mail");window.MarinePWA?.clearBadge()}
+ else if(target==="mission"){window.MarineMissions?.open?.()}
+ else{const a=openApp("settings");a?.content?._marineOpenPhoneTab?.()}
+}
+window.addEventListener("marine:phone-open",e=>{window.MarinePWA?.takePending?.();routePhone(e.detail?.kind)});
+const queuedPhone=window.MarinePWA?.takePending?.();if(queuedPhone)routePhone(queuedPhone);
+
 async function loadConfig(){
  try{
   const rows=check(await client.from(TABLE).select("scope,data").in("scope",admin?["public","private"]:["public"]));
@@ -285,7 +331,9 @@ function mountDischarge(root){
   sheet.append(table,node("p","본인은 위 사유로 전역을 희망하오니 허가하여 주시기 바랍니다.","ws-discharge-declaration"),node("p","지원자 : "+r.name+" (서명 확인)","ws-discharge-signline"),node("h3","해군본부 귀하","ws-discharge-address"));
   const status=node("p","","ws-discharge-progress"),open=button("본부 우편함 열기",()=>openApp("mail")),retry=button("새 지원서 작성",drawForm);retry.hidden=!r.done;
   const actions=node("div",null,"ws-discharge-actions");actions.append(open,retry);root.replaceChildren(sheet,status,actions);
-  function tick(){if(!root.isConnected||!sheet.isConnected)return;const current=dischargeState.records.find(x=>x.id===r.id)||r,elapsed=Math.max(0,Math.min(1,(Date.now()-r.start)/(r.due-r.start)));const states=[elapsed>=.15?"접수":"",elapsed>=.5?"검토":"",current.done?"반려":elapsed>=.8?"심사":""];stamps.forEach((stamp,i)=>{if(stamp.textContent!==states[i]){stamp.textContent=states[i];stamp.classList.remove("hit");void stamp.offsetWidth;if(states[i])stamp.classList.add("hit")}});status.textContent=current.done?"결재 완료 · 본부 우편함에 결과를 발송했습니다.":"결재 진행 중 · "+Math.max(0,Math.ceil((r.due-Date.now())/1000))+"초";retry.hidden=!current.done;if(!current.done)setTimeout(tick,500)}
+  function syncMobileWidgets(){const b=$("marineMobileWidgets");b.hidden=!compact();if(!compact()){$("work").classList.remove("mobile-widgets-open");b.setAttribute("aria-expanded","false")}}
+$("marineMobileWidgets").onclick=()=>{const on=$("work").classList.toggle("mobile-widgets-open");$("marineMobileWidgets").setAttribute("aria-expanded",String(on))};syncMobileWidgets();
+function tick(){if(!root.isConnected||!sheet.isConnected)return;const current=dischargeState.records.find(x=>x.id===r.id)||r,elapsed=Math.max(0,Math.min(1,(Date.now()-r.start)/(r.due-r.start)));const states=[elapsed>=.15?"접수":"",elapsed>=.5?"검토":"",current.done?"반려":elapsed>=.8?"심사":""];stamps.forEach((stamp,i)=>{if(stamp.textContent!==states[i]){stamp.textContent=states[i];stamp.classList.remove("hit");void stamp.offsetWidth;if(states[i])stamp.classList.add("hit")}});status.textContent=current.done?"결재 완료 · 본부 우편함에 결과를 발송했습니다.":"결재 진행 중 · "+Math.max(0,Math.ceil((r.due-Date.now())/1000))+"초";retry.hidden=!current.done;if(!current.done)setTimeout(tick,500)}
   tick();
  }
  function drawForm(){
@@ -464,9 +512,11 @@ function items(){return [...fixed.filter(x=>!["read","terminal","profile","summo
 function gridCols(){const widths=getComputedStyle($("work-grid")).gridTemplateColumns;return widths.split(" ").filter(x=>x.endsWith("px")).length||2}
 function gridRows(){return Math.max(3,Math.floor(($("work-grid").clientHeight-10)/95))||4}
 function placeItems(){
- const grid=$("work-grid"),cols=Math.max(1,gridCols()),rows=gridRows(),used=new Set();
+ const grid=$("work-grid");
+ if(compact()){for(const b of grid.children){b.style.gridColumn="";b.style.gridRow="";b.draggable=false}return}
+ const cols=Math.max(1,gridCols()),rows=gridRows(),used=new Set();
  for(const b of grid.children){
-  let slot=settings.positions[b.dataset.app];
+  b.draggable=admin;let slot=settings.positions[b.dataset.app];
   if(!Number.isInteger(slot)||slot<0||slot>=200||used.has(slot)){slot=0;while(used.has(slot))slot++}
   used.add(slot);b.dataset.slot=String(slot);
   const page=Math.floor(slot/(cols*rows)),within=slot%(cols*rows);
@@ -478,7 +528,7 @@ function renderIcons(){
  const grid=$("work-grid");grid.replaceChildren();
  for(const [id,title,kind] of items()){
   const b=node("button",null,"ws-icon");b.type="button";b.dataset.app=id;b.draggable=admin;b.setAttribute("aria-label",title);
-  b.append(icon(kind),node("span",title));if(id==="mail"){const count=visibleMail().filter(m=>m.box==="inbox"&&!m.read).length;if(count)b.append(node("b",String(count),"mx-mail-badge"))}b.onclick=e=>{selectIcon(id);if(id==="summon"){if(e.detail<2)openApp(id);return}if(matchMedia("(pointer: coarse)").matches)openApp(id)};
+  b.append(icon(kind),node("span",title));if(id==="mail"){const count=visibleMail().filter(m=>m.box==="inbox"&&!m.read).length;if(count)b.append(node("b",String(count),"mx-mail-badge"))}b.onclick=e=>{selectIcon(id);if(id==="summon"){if(e.detail<2)openApp(id);return}if(compact()||matchMedia("(pointer: coarse)").matches)openApp(id)};
   b.ondblclick=()=>{if(id!=="summon")openApp(id)};b.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openApp(id)}};
   b.ondragstart=e=>{if(!admin){e.preventDefault();return}dragged=id;b.classList.add("dragging");e.dataTransfer.setData("text/plain",id);e.dataTransfer.effectAllowed="move"};
   b.ondragend=()=>{dragged="";b.classList.remove("dragging");document.querySelectorAll(".ws-trash-over").forEach(x=>x.classList.remove("ws-trash-over"))};
@@ -489,7 +539,7 @@ function renderIcons(){
  placeItems();selectIcon(selectedIcon);
 }
 function dropIcon(e){
- if(!admin||!dragged)return;e.preventDefault();
+ if(!admin||!dragged||compact())return;e.preventDefault();
  const grid=$("work-grid"),all=[...grid.children],b=all.find(x=>x.dataset.app===dragged);if(!b)return;
  const rect=grid.getBoundingClientRect(),cols=gridCols(),style=getComputedStyle(grid),gap=parseFloat(style.columnGap)||4;
  const cell=(grid.clientWidth-10-gap*(cols-1))/cols;
@@ -629,10 +679,12 @@ function buildMenu(){
  for(const [id,title,k] of fixed.filter(x=>!["summon","profile"].includes(x[0])&&(admin||x[0]!=="settings"))){const b=button("",()=>{menu.hidden=true;$("startMenu").setAttribute("aria-expanded","false");openApp(id)});b.append(icon(k,true),node("span",title));menu.append(b)}
  if(admin)for(const id of Object.keys(FRAMES)){const b=button("",()=>{menu.hidden=true;openApp(id)});b.append(icon(id,true),node("span",FRAMES[id][0]));menu.append(b)}
  if(admin)menu.append(button("새 폴더",()=>{menu.hidden=true;openApp("newfolder")}));
+ menu.append(button("앱 설치",()=>{menu.hidden=true;window.MarinePWA?.install()}));
  menu.append(button("재부팅",()=>location.reload()));
 }
 function openApp(id){
  if(!ready)return;
+ if(id==="login"&&admin)return;
  if((id==="settings"||id==="news-editor")&&!admin)return;
  if(id==="profile")return;
  if(id==="summon"){window.MarinePets?.summon();return}
@@ -641,7 +693,8 @@ function openApp(id){
  const folder=(scopedWrite||scopedFolder)?id.slice(id.indexOf(":")+1):"";
  if((scopedWrite||scopedFolder)&&!books.some(b=>b.slug===folder))return;
  let config={id,title:desc(id)?.[1]||"MARINE OS",width:650,height:490};
- if(editDoc){const post=posts.find(p=>String(p.id)===id.slice(5));if(!post)return;config.title="문서 수정 · "+post.title;config.url="/blog/write/?id="+encodeURIComponent(post.id)}
+ if(id==="login"){Object.assign(config,{title:"관리자 로그인",width:390,height:330,mount:mountLogin});}
+ else if(editDoc){const post=posts.find(p=>String(p.id)===id.slice(5));if(!post)return;config.title="문서 수정 · "+post.title;config.url="/blog/write/?id="+encodeURIComponent(post.id)}
  else if(scopedWrite){config.title="문서 작성 · "+books.find(b=>b.slug===folder).name;config.url="/blog/write/?folder="+encodeURIComponent(folder)}
  else if(FRAMES[id])config.url=FRAMES[id][1];
  else if(id==="read"||id.startsWith("book:")||id==="allfiles"){
@@ -662,17 +715,18 @@ function openApp(id){
  else if(id==="internet"){Object.assign(config,{width:570,height:630,mount:mountInternet})}
  else if(id==="trash"){Object.assign(config,{width:440,height:540,mount:mountTrash})}
  else if(id.startsWith("egg:")){const idx=Number(id.slice(4));if(!eggFiles[idx])return;Object.assign(config,{title:eggFiles[idx][0],width:410,height:280,mount:root=>mountEgg(root,idx)})}
- else if(id==="mail"){Object.assign(config,{width:850,height:570,mount:root=>window.MarineExtras.mailbox(root,{get:visibleMail,save:saveVisibleMail,sync:true,allowLeave:admin&&sync,localOnly:!admin||!sync})});}
+ else if(id==="mail"){window.MarinePWA?.clearBadge();Object.assign(config,{width:850,height:570,mount:root=>window.MarineExtras.mailbox(root,{get:visibleMail,save:saveVisibleMail,sync:true,allowLeave:admin&&sync,localOnly:!admin||!sync})});}
  else if(id==="discharge"){Object.assign(config,{title:"전역지원서",width:650,height:740,mount:mountDischarge})}
  else if(id==="stats"){config.mount=mountActivity;}
  else if(id==="terminal"){config.mount=root=>window.MarineExtras.terminal(root,keywordDirectory,eggAction,terminalIdentity);}
  else if(id==="settings"){config.mount=mountSettings}
  else if(id==="newfolder"||scopedFolder){Object.assign(config,{title:"새 폴더",width:450,height:350,mount:root=>mountNewFolder(root,folder)})}
  else return;
- config.taskIcon=icon(scopedWrite||editDoc||id==="write"?"write":scopedFolder||id==="newfolder"?"folder":id.startsWith("post:")?"doc":id==="allfiles"?"folder":id==="news-editor"?"printer":desc(id)?.[2]||"doc",true);
+ config.taskIcon=icon(id==="login"?"lock":scopedWrite||editDoc||id==="write"?"write":scopedFolder||id==="newfolder"?"folder":id.startsWith("post:")?"doc":id==="allfiles"?"folder":id==="news-editor"?"printer":desc(id)?.[2]||"doc",true);
  if(id==="read"||id==="terminal"){config.pinnedTask=$(id==="read"?"archiveButton":"terminalButton");config.onPinnedClose=()=>openApp(id)}
+ if(compact()){$("work").classList.remove("mobile-widgets-open");$("marineMobileWidgets").setAttribute("aria-expanded","false")}
  const app=MarineWindows.open(config);openIds.add(id);
- if(matchMedia("(max-width:650px)").matches&&id!=="profile"&&!app.maximized)MarineWindows.maximize(id);
+ if(compact()&&id!=="profile"&&!app.maximized)MarineWindows.maximize(id);
  return app;
 }
 function renderAccessWarning(root,post,closeId="access-denied"){
@@ -724,7 +778,7 @@ function explorerPath(root,slug,extra){
 }
 function fileTile(label,kind,meta,action,cls=""){
  const b=button("",null,"ws-file "+cls);b.append(icon(kind),node("span",label,"ws-file-name"));if(meta)b.append(node("small",meta,"ws-file-meta"));
- b.onclick=()=>{for(const item of b.parentElement.children)item.classList.remove("selected");b.classList.add("selected");if(matchMedia("(pointer: coarse)").matches)action()};
+ b.onclick=()=>{for(const item of b.parentElement.children)item.classList.remove("selected");b.classList.add("selected");if(compact()||matchMedia("(pointer: coarse)").matches)action()};
  b.ondblclick=action;b.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();action()}};
  return b;
 }
@@ -1238,9 +1292,10 @@ function mountSettings(root){
  function panel(title){const part=node("section"),b=button(title,()=>{for(const t of tabs){t.part.hidden=t.part!==part;t.b.setAttribute("aria-selected",String(t.part===part))}});part.hidden=tabs.length>0;b.setAttribute("aria-selected",String(!part.hidden));tabs.push({part,b});nav.append(b);content.append(part);return part}
  const desktopPanel=panel("바탕화면"),petsPanel=panel("캐릭터"),memoPanel=panel("메모장");memoPanel.append(button("메모장 열기",()=>openApp("notes")));
  if(window.MarinePets)window.MarinePets.mountSettings(petsPanel,{admin,value:settings.pets,save:async val=>{const prev=settings.pets;settings.pets=val;try{return await savePublic()}catch(e){settings.pets=prev;throw e}}});
- if(!admin){root.append(button("관리자 로그인",()=>location.href="/login/"));return}
+ if(!admin){root.append(button("관리자 로그인",()=>openApp("login")));return}
  const soundPanel=panel("소리");window.MarineAudio?.mount(soundPanel);
- const phonePanel=panel("휴대폰 알림");window.MarinePhone?.mount(phonePanel,client);if(new URLSearchParams(location.search).get("phone")==="contact")tabs.find(t=>t.part===phonePanel)?.b.click();
+ const phonePanel=panel("휴대폰 알림");window.MarinePhone?.mount(phonePanel,client);root._marineOpenPhoneTab=()=>tabs.find(t=>t.part===phonePanel)?.b.click();
+ const installPanel=panel("앱 설치");window.MarinePWA?.mount(installPanel);
  const personnelPanel=panel("인사기록"),internetPanel=panel("인터넷"),newsPanel=panel("신문"),announcePanel=panel("알림"),folderPanel=panel("폴더");
  const form=node("div",null,"ws-form"),name=field(form,"직원증 이름",settings.name),job=field(form,"직원증 분야",settings.field),hist=field(form,"공개 이력 (한 줄에 제목 | 설명)",settings.history.map(x=>x.title+" | "+x.text).join("\n"),true),secret=field(form,"사용자 지정 비밀 검색어 (한 줄에 검색어 | 제목 | 내용)",settings.secrets.map(x=>x.key+" | "+x.title+" | "+x.text).join("\n"),true);
  const newsLabel=node("label","보안 뉴스 폴더"),news=node("select"),auto=node("option","보안뉴스 폴더 전체");auto.value="";news.append(auto);for(const b of securityNewsBooks()){const o=node("option",b.name);o.value=b.slug;news.append(o)}news.value=securityNewsBooks().some(b=>b.slug===settings.newsFolder)?settings.newsFolder:"";newsLabel.append(news);form.append(newsLabel);
@@ -1293,15 +1348,15 @@ async function init(){
   if(admin){try{const r=await client.from("marine_personnel").select("rank,merit_points,promotion_threshold").eq("user_id",ADMIN_UID).maybeSingle();if(!r.error)personnelRank=r.data}catch{}}
   $("commanderTop").textContent=admin?"관리자 모드":"공개 열람";$("loginButton").hidden=admin;$("exit").hidden=!admin;
   $("desktop").hidden=false;MarineWindows.init({desktop:$("work"),taskbar:$("tasks")});initTaskbar();
-  window.MarineMissions?.start($("work"),{admin,get:()=>settings.missions,save:async next=>{const prev=settings.missions;settings.missions=next;try{return await savePublic()}catch(e){settings.missions=prev;throw e}}});
+  missionOptions={admin,get:()=>settings.missions,save:async next=>{const prev=settings.missions;settings.missions=next;try{return await savePublic()}catch(e){settings.missions=prev;throw e}}};window.MarineMissions?.start($("work"),missionOptions);
   renderIcons();widgets();buildMenu();ready=true;refreshDrawer();mountSummonHatch();processDischarges();setInterval(processDischarges,1000);try{nightMode(sessionStorage.getItem("marine-night-mode")==="dark")}catch{nightMode(false)}
-  client.auth.onAuthStateChange((_event,session)=>{if(ready&&((admin&&session?.user?.id!==ADMIN_UID)||(!admin&&session?.user?.id===ADMIN_UID))){try{sessionStorage.setItem("marine-auth-sound",admin?"logout":"login")}catch{}ready=false;$("desktop").hidden=true;location.reload()}});
+  client.auth.onAuthStateChange((_event,session)=>{if(loginBusy&&!admin&&session?.user?.id===ADMIN_UID)return;if(ready&&((admin&&session?.user?.id!==ADMIN_UID)||(!admin&&session?.user?.id===ADMIN_UID))){try{sessionStorage.setItem("marine-auth-sound",admin?"logout":"login")}catch{}ready=false;$("desktop").hidden=true;location.reload()}});
   if(window.MarineBoot)await window.MarineBoot.finish();else $("boot-screen").hidden=true;
   window.MarineAudio?.play("bootReady");
   window.MarineExtras?.announce($("desktop"),settings.announcements||["오늘도 정상적으로 출근하셨습니다."]);pendingRewards();checkScheduleMails();if(admin)showAttendance();
-  const phoneTarget=new URLSearchParams(location.search).get("phone");if(admin&&phoneTarget){if(phoneTarget==="mail")openApp("mail");else if(phoneTarget==="mission")document.querySelector("#marine-mission-board .mm-rope")?.click();else if(phoneTarget==="contact")openApp("settings");}
   try{window.MarineWeather?.start($("work"))}catch(e){console.warn("배경 효과 시작 실패",e)}
   try{window.MarinePets?.start($("work"),settings.pets,admin)}catch(e){console.warn("캐릭터 모듈 시작 실패",e)}
+  routePhone();
  }catch(e){window.MarineAudio?.play("error");$("desktop").hidden=true;$("boot-status").textContent="시스템을 시작하지 못했습니다. "+e.message;$("retry").hidden=false;$("boot-screen").classList.add("boot-error")}
 }
 $("restoreDayMode").onclick=()=>nightMode(false);
@@ -1309,14 +1364,14 @@ $("retry").onclick=()=>location.reload();
 $("closeAll").onclick=async()=>{const b=$("closeAll");b.disabled=true;try{setDrawer(false);await MarineWindows.closeAll()}finally{b.disabled=false}};
 $("archiveButton").onclick=()=>openApp("read");
 $("terminalButton").onclick=()=>openApp("terminal");
-$("loginButton").onclick=()=>location.href="/login/";
+$("loginButton").onclick=()=>openApp("login");
 $("exit").onclick=async()=>{if(!admin||!confirm("관리자 로그아웃 하시겠습니까?"))return;try{await authenticate();check(await client.auth.signOut());location.reload()}catch(e){alert(e.message)}};
 $("startMenu").onclick=()=>{const m=$("work-menu");m.hidden=!m.hidden;$("startMenu").setAttribute("aria-expanded",String(!m.hidden))};
 $("work-grid").ondragover=e=>{if(admin&&dragged)e.preventDefault()};$("work-grid").ondrop=dropIcon;
 $("work-grid").oncontextmenu=e=>{e.preventDefault();showContext(e.clientX,e.clientY,null)};
 $("work").oncontextmenu=e=>{if(e.target===$("work")){e.preventDefault();showContext(e.clientX,e.clientY,null)}};
 document.addEventListener("pointerdown",e=>{if(contextMenu&&!contextMenu.contains(e.target))clearContext();if(!$("work-menu").hidden&&!$("work-menu").contains(e.target)&&!$("startMenu").contains(e.target)){$("work-menu").hidden=true;$("startMenu").setAttribute("aria-expanded","false")}});
-window.addEventListener("resize",()=>{if(ready){placeItems();positionSummonHatch()}});
+window.addEventListener("resize",()=>{if(ready){placeItems();positionSummonHatch();syncMobileWidgets()}});
 function tick(){$("clock").textContent=new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",hour12:false})}tick();setInterval(tick,1000);
 init();
 })();
