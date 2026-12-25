@@ -130,3 +130,20 @@
 #marine-pet-layer .mp-pet[data-state=edgeSit] .mp-shadow{opacity:0}
 @keyframes mp-edge-swing{from{transform:translateY(10%) rotate(-7deg)}to{transform:translateY(10%) rotate(7deg)}}
 @media(prefers-reduced-motion:reduce){#marine-pet-layer .mp-pet[data-state=edgeSit] .mp-seat-legs{animation:none;transform:translateY(10%)}}
+
+/* Existing rear-facing sprite row; a tiny sleeve/grip overlay reads as hands holding the rim. */
+#marine-pet-layer .mp-pet[data-state=hang] .mp-sprite{animation:mp-hang-wiggle .45s steps(3,end) infinite alternate;transform-origin:50% 0}
+#marine-pet-layer .mp-pet[data-state=hang]::before,#marine-pet-layer .mp-pet[data-state=hang]::after{content:"";position:absolute;top:-3px;width:5px;height:11px;background:linear-gradient(#d5b29a 0 34%,#e3e2d4 34% 81%,#46575c 81%);border:1px solid #354b52;z-index:3}
+#marine-pet-layer .mp-pet[data-state=hang]::before{left:15%}
+#marine-pet-layer .mp-pet[data-state=hang]::after{right:15%}
+#marine-pet-layer .mp-pet[data-state=hang] .mp-shadow,#marine-pet-layer .mp-pet[data-state=climb] .mp-shadow{opacity:0}
+@keyframes mp-hang-wiggle{from{transform:translateY(var(--mp-foot,0px)) rotate(-3deg)}to{transform:translateY(var(--mp-foot,0px)) rotate(3deg)}}
+@media(prefers-reduced-motion:reduce){#marine-pet-layer .mp-pet[data-state=hang] .mp-sprite{animation:none}}
+#desktop #marine-sound-panel{position:absolute;right:12px;bottom:8px;width:min(260px,calc(100% - 24px));z-index:99990;background:var(--paper,#e1e3d6);border:2px solid #344e58;box-shadow:3px 3px #263d4680;padding:12px}
+#desktop .mp-sound-settings{color:inherit;display:grid;gap:10px;font:12px/1.5 var(--pfont,monospace)}
+#desktop .mp-sound-settings h3{margin:0;font:700 14px/1.5 var(--pfont,monospace)}
+#desktop .mp-sound-switch{display:flex;align-items:center;gap:6px}
+#desktop .mp-sound-volume{display:grid;grid-template-columns:1fr auto;gap:5px}
+#desktop .mp-sound-volume input{grid-column:1/-1;width:100%;accent-color:#537782}
+#desktop .mp-sound-settings p{margin:0;font-size:11px;opacity:.75}
+#desktop #marineSoundButton{white-space:nowrap;flex:none}

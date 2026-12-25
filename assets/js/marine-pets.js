@@ -21,15 +21,17 @@ function writeLocal(v){try{localStorage.setItem(LOCAL,JSON.stringify(clean(v)));
 function removeLocal(){try{localStorage.removeItem(LOCAL)}catch{}}
 const elt=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const clamp=(n,a,b)=>Math.max(a,Math.min(Math.max(a,b),n)), rnd=(a,b)=>a+Math.random()*(b-a);
+const sound=name=>window.MarineAudio?.play(name);
+const PILE_LINES={akainu:"정리 좀 하게.",kizaru:"많이도 쌓였군~",aokiji:"청소해야겠는데."};
 const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 let work,layer,config=defaults(),publicConfig=defaults(),admin=false,raf=0,last=0,started=false,drag=null,seenAt=0,meetingAt=0;
 const pets=new Map(),foods=new Map();
 // Fictional desktop props: no archive, filesystem, or database calls.
 let shredder=null,confetti=null,ctx=null,paperDrag=null,searchGrab=null,shredJob=null,shredUntil=0,nextPaper=0,nextRest=0,sweep=null,mouseFloor=null;
-const papers=new Map(),scraps=[];let paperId=0;
+const papers=new Map(),scraps=[];let paperId=0,pileTalkAt=0;
 const PAPER_LIMIT=8,SCRAP_LIMIT=1200,REST_IDLE=90000;
 
-const stateFrames={idle:[0,2,420],walk:[2,4,160],lift:[6,4,110],eat:[10,4,230],sleep:[14,2,650],land:[16,2,100],cheer:[6,4,170],carry:[2,4,200],jump:[6,1,150],brace:[6,1,120],chairWalk:[2,4,180],chairSit:[0,1,500],inspect:[0,2,550],paperPause:[0,1,500],chairPlace:[0,1,500],chairStand:[0,1,500],edgeSit:[0,1,500]};
+const stateFrames={idle:[0,2,420],walk:[2,4,160],lift:[6,4,110],eat:[10,4,230],sleep:[14,2,650],land:[16,2,100],cheer:[6,4,170],carry:[2,4,200],jump:[6,1,150],brace:[6,1,120],chairWalk:[2,4,180],chairSit:[0,1,500],inspect:[0,2,550],paperPause:[0,1,500],chairPlace:[0,1,500],chairStand:[0,1,500],edgeSit:[0,1,500],hang:[6,4,150],climb:[2,4,140]};
 function size(p){return {w:config.size,h:Math.round(config.size*1.2)}}
 function dims(){return {w:layer?.clientWidth||0,h:layer?.clientHeight||0}}
 function bounds(p){let {w,h}=dims(),s=size(p);return {x:Math.max(0,w-s.w),y:Math.max(0,h-s.h)}}
@@ -59,13 +61,39 @@ function surfaceAt(p,list,from,to){
  return list.filter(s=>mid>=s.left&&mid<=s.right&&s.top-size(p).h>=from-12&&s.top-size(p).h<=to+1&&exposed(p,s,p.x,list))
   .sort((a,b)=>a.top-b.top||b.z-a.z)[0];
 }
-function clearSurface(p){p.platform=null;p.hop=null;delete p.el.dataset.platform;p.el.style.setProperty("--mp-platform-z","")}
+function clearSurface(p){p.platform=null;p.hop=null;p.grip=null;delete p.el.dataset.platform;p.el.style.setProperty("--mp-platform-z","")}
 function elevate(p,z){p.el.dataset.platform="true";p.el.style.setProperty("--mp-platform-z",String(z))}
 function landSurface(p,s,now){
- p.hop=null;p.platform=s;const [lo,hi]=surfaceRange(p,s);p.x=clamp(p.x,lo,hi);p.y=s.top-size(p).h;
- elevate(p,s.z);p.dir=0;setState(p,"land",220,now);p.next=now+rnd(1200,2600);
+ p.hop=null;p.grip=null;p.platform=s;const [lo,hi]=surfaceRange(p,s);p.x=clamp(p.x,lo,hi);p.y=s.top-size(p).h;
+ elevate(p,s.z);p.dir=0;setState(p,"land",220,now);p.next=now+rnd(1200,2600);sound("land");
 }
 function fallSurface(p,now){clearSurface(p);elevate(p,9000);p.silentLand=true;setState(p,"drop",0,now)}
+function gripTarget(p,list){
+ if(reduced())return null;
+ const mid=p.x+size(p).w/2;
+ return list.filter(s=>s.top<=floor(p)-7&&mid>=s.left+3&&mid<=s.right-3&&Math.abs(p.y-s.top)<=21&&exposed(p,s,p.x,list)).sort((a,b)=>Math.abs(p.y-a.top)-Math.abs(p.y-b.top)||b.z-a.z)[0];
+}
+function startGrip(p,s,now){
+ const [lo,hi]=surfaceRange(p,s);p.x=clamp(p.x,lo,hi);p.y=s.top+2;
+ p.hop=null;p.platform=null;p.grip={key:s.key,left:s.left,start:now,stage:"hang"};
+ p.dir=3;elevate(p,s.z);setState(p,"hang",0,now);sound("grip");
+ if(p.id==="kizaru")speak(p,"오오~ 위험하군~");
+}
+function tickGrip(p,list,now){
+ const a=p.grip,s=list.find(t=>t.key===a.key);
+ if(!s||s.top>floor(p)-7){fallSurface(p,now);return}
+ const [lo,hi]=surfaceRange(p,s);p.x=clamp(p.x+s.left-a.left,lo,hi);a.left=s.left;
+ if(!exposed(p,s,p.x,list)){fallSurface(p,now);return}
+ p.dir=3;elevate(p,s.z);
+ if(a.stage==="hang"){
+  p.y=s.top+2;
+  if(now-a.start>=650||reduced()){a.stage="climb";a.start=now;setState(p,"climb",0,now);sound("climb")}
+ }else{
+  const q=reduced()?1:clamp((now-a.start)/620,0,1);
+  p.y=s.top+2-(size(p).h+2)*(q*q*(3-2*q));
+  if(q>=1){landSurface(p,s,now);if(p.id==="akainu")speak(p,"별것 아니군.");if(p.id==="aokiji")speak(p,"힘 빠지네.")}
+ }
+}
 function startHop(p,s,now){
  const [lo,hi]=surfaceRange(p,s),x=clamp(p.x,lo,hi);
  p.hop={key:s.key,x:p.x,y:p.y,start:now,duration:640+Math.min(300,Math.abs(x-p.x)*2),z:Math.max(p.platform.z,s.z)+1};p.platform=null;
@@ -76,8 +104,9 @@ function tickHop(p,list,now){
  if(!s){fallSurface(p,now);return}
  const [lo,hi]=surfaceRange(p,s),x=clamp(a.x,lo,hi),q=reduced()?1:clamp((now-a.start)/a.duration,0,1),end=s.top-size(p).h;
  if(!exposed(p,s,x,list)){fallSurface(p,now);return}
- p.x=a.x+(x-a.x)*q;p.y=Math.max(0,a.y+(end-a.y)*q-Math.sin(Math.PI*q)*Math.max(30,Math.abs(end-a.y)*.5+16));
- if(q>=1)landSurface(p,s,now);
+ const catchEdge=!reduced()&&a.y-end>85&&s.top<=floor(p)-7,aim=catchEdge?s.top+2:end;
+ p.x=a.x+(x-a.x)*q;p.y=Math.max(0,a.y+(aim-a.y)*q-Math.sin(Math.PI*q)*Math.max(30,Math.abs(end-a.y)*.5+16));
+ if(q>=1){if(catchEdge)startGrip(p,s,now);else landSurface(p,s,now)}
 }
 function tickSurface(p,list,now,dt,reduce){
  const old=p.platform,s=list.find(v=>v.key===old.key);
@@ -120,7 +149,7 @@ function clickPet(p){
  if(p.action){if(p.action.kind==="rest")p.action.wake=true;return}
  p.clickCount=now-(p.lastClick??-Infinity)<1200?(p.clickCount||1)+1:1;
  p.lastClick=now;p.lastAction=now;p.next=now+2500;
- if(p.state!=="drop"&&!p.hop)setState(p,"idle");
+ if(p.state!=="drop"&&!p.hop&&!p.grip)setState(p,"idle");
  speak(p,p.clickCount>=3?t.repeat:t.click);
 }
 function addPet(id){const t=TYPES[id],el=elt("button","mp-pet");el.type="button";el.dataset.pet=id;el.setAttribute("aria-label",t.name+" · 클릭하거나 드래그");el.style.setProperty("--mp-sheet",'url("'+BASE+id+'.png?v=2")');const shadow=elt("span","mp-shadow"),sprite=elt("span","mp-sprite"),b=elt("span","mp-bubble");b.hidden=true;b.setAttribute("aria-hidden","true");const chair=elt("span","mp-chair"),seatLegs=elt("span","mp-seat-legs"),held=elt("span","mp-held-paper"),light=elt("span","mp-lantern");
@@ -143,11 +172,11 @@ function spawnFood(id,point){
  el.addEventListener("click",e=>{if(e.detail===0)feed(pets.get(id),f)});return f;
 }
 function foodDraw(f){f.el.style.setProperty("--mp-x",Math.round(f.x)+"px");f.el.style.setProperty("--mp-y",Math.round(f.y)+"px")}
-function feed(p,f){if(!p||p.action||p.hop||!f||p.id!==f.id||!foods.has(f.id)||(p.state==="lift"||p.state==="drop"))return false;f.el.remove();foods.delete(f.id);p.lastAction=performance.now();p.foodDue=p.lastAction+config.food*1000;p.next=p.lastAction+4000;p.dir=0;setState(p,"eat",2800);speak(p,TYPES[p.id].eat,2600);return true}
+function feed(p,f){if(!p||p.action||p.hop||p.grip||!f||p.id!==f.id||!foods.has(f.id)||(p.state==="lift"||p.state==="drop"))return false;f.el.remove();foods.delete(f.id);p.lastAction=performance.now();p.foodDue=p.lastAction+config.food*1000;p.next=p.lastAction+4000;p.dir=0;setState(p,"eat",2800);speak(p,TYPES[p.id].eat,2600);return true}
 function begin(e,item,isFood){if(e.button!==0||drag||paperDrag||searchGrab)return;seenAt=performance.now();e.preventDefault();e.stopPropagation();const old={x:item.x,y:item.y};drag={item,isFood,id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:old.x,oy:old.y,moved:false,platform:item.platform};try{item.el.setPointerCapture(e.pointerId)}catch{}
 item.el.addEventListener("pointermove",move);item.el.addEventListener("pointerup",end);item.el.addEventListener("pointercancel",cancel);item.el.addEventListener("lostpointercapture",cancel);}
 function move(e){if(!drag||e.pointerId!==drag.id)return;const d=drag,p=d.item,dx=(e.clientX-d.sx)*(dims().w/(layer.getBoundingClientRect().width||1)),dy=(e.clientY-d.sy)*(dims().h/(layer.getBoundingClientRect().height||1));if(!d.moved&&Math.hypot(dx,dy)<4)return;
-if(!d.moved){d.moved=true;if(d.isFood)p.el.dataset.drag="true";else{cancelPetAction(p);clearSurface(p);p.light.hidden=true;p.lastAction=performance.now();d.liftedAt=p.lastAction;d.holdSpoken=false;p.summonPending=false;p.summonDrop=false;setState(p,"lift");p.dir=0;paintFrame(p,6);speak(p,TYPES[p.id].lift)}}
+if(!d.moved){d.moved=true;if(d.isFood)p.el.dataset.drag="true";else{cancelPetAction(p);clearSurface(p);p.light.hidden=true;p.lastAction=performance.now();d.liftedAt=p.lastAction;d.holdSpoken=false;p.summonPending=false;p.summonDrop=false;setState(p,"lift");p.dir=0;paintFrame(p,6);sound("lift");speak(p,TYPES[p.id].lift)}}
 const b=d.isFood?{x:dims().w-22,y:dims().h-22}:bounds(p);p.x=clamp(d.ox+dx,0,b.x);p.y=clamp(d.oy+dy,0,b.y);if(d.isFood)foodDraw(p);else draw(p)}
 function finish(e,canceled){if(!drag||e.pointerId!==drag.id)return;const d=drag,p=d.item;drag=null;p.el.removeEventListener("pointermove",move);p.el.removeEventListener("pointerup",end);p.el.removeEventListener("pointercancel",cancel);p.el.removeEventListener("lostpointercapture",cancel);try{if(p.el.hasPointerCapture(e.pointerId))p.el.releasePointerCapture(e.pointerId)}catch{}
 if(d.isFood){
@@ -155,7 +184,7 @@ if(d.isFood){
  if(d.moved&&!canceled){
   const x=e.clientX,y=e.clientY;
   const targets=[...pets.values()].filter(t=>{
-   if(t.action||t.hop||t.state==="lift"||t.state==="drop")return false;
+   if(t.action||t.hop||t.grip||t.state==="lift"||t.state==="drop")return false;
    const r=t.el.getBoundingClientRect();return x>=r.left-9&&x<=r.right+9&&y>=r.top-10&&y<=r.bottom+10;
   }).sort((a,b)=>{const dist=t=>{const r=t.el.getBoundingClientRect();return Math.hypot(x-(r.left+r.right)/2,y-(r.top+r.bottom)/2)};return dist(a)-dist(b)});
   const target=targets[0];
@@ -170,9 +199,10 @@ if(d.isFood){
   const now=performance.now(),list=surfaces(),restored=canceled&&d.platform?list.find(v=>v.key===d.platform.key):null,near=restored||surfaceAt(p,list,p.y-8,p.y+22);
   if(restored)p.x+=restored.left-d.platform.left;
   if(near){landSurface(p,near,now);if(!canceled)queueLanding(p)}
-  else if(reduced()||p.y>=floor(p)){const lower=surfaceAt(p,list,p.y,floor(p));if(lower)landSurface(p,lower,now);else{clearSurface(p);p.y=floor(p);setState(p,"land",250)}if(!canceled)queueLanding(p)}
+  else if(!canceled&&gripTarget(p,list)){startGrip(p,gripTarget(p,list),now)}
+  else if(reduced()||p.y>=floor(p)){const lower=surfaceAt(p,list,p.y,floor(p));if(lower)landSurface(p,lower,now);else{clearSurface(p);p.y=floor(p);setState(p,"land",250);sound("land")}if(!canceled)queueLanding(p)}
   else{p.silentLand=canceled;setState(p,"drop");elevate(p,9000)}
-  paintFrame(p,p.state==="drop"?0:16);draw(p);p.next=p.lastAction+2500;
+  paintFrame(p,p.grip?6:p.state==="drop"?0:16);draw(p);p.next=p.lastAction+2500;
  }else if(!canceled)clickPet(p);
 }
 }
@@ -180,7 +210,11 @@ const end=e=>finish(e,false),cancel=e=>finish(e,true);
 function loop(now){if(!started)return;raf=requestAnimationFrame(loop);const dt=Math.min(60,now-(last||now));last=now;if(document.hidden||!layer.clientWidth||!layer.clientHeight)return;
 const reduce=reduced(),zone=safeZone();
 tickProps(now,dt);maybeRest(now);
-const list=[...pets.values()].some(p=>p.platform||p.hop||p.state==="drop")?surfaces():[];
+if(config.talk&&scraps.length>=145&&now>=pileTalkAt){
+ const candidates=[...pets.values()].filter(p=>!p.action&&!p.grip&&!p.hop&&!p.bubbleUntil&&p.state==="idle"&&now-(p.pileSpoken??-Infinity)>90000);
+ const p=candidates[0];if(p){speak(p,PILE_LINES[p.id]);p.pileSpoken=now;p.lastAction=now;pileTalkAt=now+6500}
+}
+const list=[...pets.values()].some(p=>p.platform||p.hop||p.grip||p.state==="drop")?surfaces():[];
 for(const p of pets.values()){
  const priorX=p.x;
  if(p.action&&drag?.item!==p){tickPetAction(p,now,dt);paintPet(p,now,reduce);pushScraps(p,priorX);continue}
@@ -192,9 +226,10 @@ for(const p of pets.values()){
   const surface=p.summonDrop?null:surfaceAt(p,list,p.y,next);
   if(surface){landSurface(p,surface,now);if(!p.silentLand)queueLanding(p);p.silentLand=false}
   else{p.y=next;if(p.summonPending&&(p.y>=55||p.y>=fy)){p.summonPending=false;speak(p,TYPES[p.id].summon)}
-   if(p.y>=fy){p.summonDrop=false;clearSurface(p);setState(p,"land",220,now);p.next=now+1800;if(!p.silentLand)queueLanding(p);p.silentLand=false}}
+   if(p.y>=fy){p.summonDrop=false;clearSurface(p);setState(p,"land",220,now);p.next=now+1800;if(!p.silentLand)queueLanding(p);p.silentLand=false;sound("land")}}
   paintFrame(p,p.state==="drop"?0:16);draw(p);continue;
  }
+ if(drag?.item!==p&&p.grip){tickGrip(p,list,now);paintPet(p,now,reduce);continue}
  if(drag?.item!==p&&p.hop){tickHop(p,list,now);paintPet(p,now,reduce);continue}
  if(drag?.item!==p&&p.platform){tickSurface(p,list,now,dt,reduce);paintPet(p,now,reduce);continue}
  if(p.state!=="lift"&&!(drag&&drag.item===p)){
@@ -214,7 +249,7 @@ if(config.interact&&config.talk&&now>meetingAt&&pets.size>1){meetingAt=now+18000
 function apply(raw){config=clean(raw);if(!layer)return;for(const [id,p] of pets)if(!config.enabled.includes(id)){if(drag?.item===p)finish({pointerId:drag.id},true);cancelPetAction(p);p.el.remove();pets.delete(id)}for(const p of pets.values()){p.foodDue=performance.now()+1000;p.next=performance.now()+1200;if(!config.speed&&p.state==="walk")setState(p,"idle");draw(p)}}
 function start(target,settings,isAdmin){if(started)return;work=target;if(!work)return;admin=!!isAdmin;publicConfig=clean(settings);layer=elt("div");layer.id="marine-pet-layer";layer.setAttribute("aria-label","바탕화면 캐릭터");work.append(layer);started=true;seenAt=performance.now();mountProps();apply(publicConfig);raf=requestAnimationFrame(loop);try{if(sessionStorage.getItem("marine-pet-report-pending")==="1"){sessionStorage.removeItem("marine-pet-report-pending");notify("report")}}catch{}}
 function setPublic(v){publicConfig=clean(v);apply(publicConfig)}
-function notify(kind){if(!["report","mission","promotion"].includes(kind))return;for(const p of pets.values()){if(p.action||p.hop||p.state==="lift"||p.state==="drop"||drag?.item===p)continue;setState(p,"cheer",2200);p.dir=0;speak(p,kind==="report"?TYPES[p.id].report:TYPES[p.id].cheer);p.lastAction=performance.now()}}
+function notify(kind){if(!["report","mission","promotion"].includes(kind))return;for(const p of pets.values()){if(p.action||p.hop||p.grip||p.state==="lift"||p.state==="drop"||drag?.item===p)continue;setState(p,"cheer",2200);p.dir=0;speak(p,kind==="report"?TYPES[p.id].report:TYPES[p.id].cheer);p.lastAction=performance.now()}}
 window.addEventListener("marine:activity",e=>notify(e.detail?.kind));
 window.addEventListener("pointerdown",()=>{seenAt=performance.now()},{passive:true});
 window.addEventListener("pointermove",()=>{seenAt=performance.now()},{passive:true});
@@ -273,12 +308,12 @@ function spawnPaper(point,air=false){
  const floorY=Math.max(0,h-24);
  const p={id:++paperId,el,x:air?(left?-24:w+4):clamp((point?.x??w*.4)-12,0,w-24),y:air?floorY*.82:floorY,vx:0,vy:0,rot:0,moving:air,
   arc:air?{left,elapsed:0,duration:rnd(1350,1750),reach:rnd(.65,.79),peak:rnd(.08,.16)}:null};
- papers.set(p.id,p);paperDraw(p);
+ papers.set(p.id,p);paperDraw(p);sound("paper");
  el.addEventListener("pointerdown",e=>beginPaper(e,p));el.addEventListener("click",e=>{if(e.detail===0&&!paperDrag){const target=[...pets.values()].find(eligiblePet);if(target)givePaper(target,p)}});
  nextPaper=now+rnd(45000,80000);return p;
 }
 function paperDraw(p){p.el.style.transform="translate3d("+Math.round(p.x)+"px,"+Math.round(p.y)+"px,0) rotate("+p.rot+"deg)"}
-function eligiblePet(p){return p&&!p.action&&!p.hop&&!["lift","drop"].includes(p.state)&&drag?.item!==p}
+function eligiblePet(p){return p&&!p.action&&!p.hop&&!p.grip&&!["lift","drop"].includes(p.state)&&drag?.item!==p}
 function hitPet(x,y){
  const top=document.elementsFromPoint?.(x,y).find(e=>!e.closest?.(".mp-paper,.mp-paper-ghost"));if(top?.closest?.(".mw-window"))return null;
  return [...pets.values()].filter(eligiblePet).map(p=>({p,r:p.el.getBoundingClientRect()})).filter(({r})=>x>=r.left-9&&x<=r.right+9&&y>=r.top-9&&y<=r.bottom+9).sort((a,b)=>Math.hypot(x-(a.r.left+a.r.right)/2,y-(a.r.top+a.r.bottom)/2)-Math.hypot(x-(b.r.left+b.r.right)/2,y-(b.r.top+b.r.bottom)/2))[0]?.p;
@@ -317,6 +352,7 @@ function walkTo(p,target,dt){
  p.dir=d<0?1:2;const step=reduced()?Math.abs(d):Math.min(Math.abs(d),Math.max(0,dt)*.075*MOTION[p.id].speed);p.x+=Math.sign(d)*step;return Math.abs(target-p.x)<1.5;
 }
 function startShred(p,now){
+ sound("shred");
  const m=machineRect();p.action.inserted=true;p.held.hidden=true;shredUntil=now+1250;shredder.classList.remove("is-working");void shredder.offsetWidth;shredder.classList.add("is-working");
  // Small strips emerge just above floor: visual only.
  for(let i=0;i<52;i++)scraps.push({
@@ -351,7 +387,7 @@ function tickPetAction(p,now,dt){
   }
   if(a.stage==="out"&&walkTo(p,edge,dt)){a.stage="back";p.chair.hidden=false;p.el.dataset.chair="carry";setState(p,"chairWalk",0,now)}
   else if(a.stage==="back"&&walkTo(p,seat,dt)){
-   p.x=seat;a.stage="place";a.start=now;p.el.dataset.chair="placed";setState(p,"chairPlace",0,now);p.dir=0;
+   p.x=seat;a.stage="place";a.start=now;sound("chair");p.el.dataset.chair="placed";setState(p,"chairPlace",0,now);p.dir=0;
   }else if(a.stage==="place"&&now-a.start>=320){
    // Visible lowering onto the seat, instead of overlapping a standing sprite.
    a.stage="sitDown";a.start=now;p.el.dataset.chair="seat";setState(p,"chairSit",0,now);
@@ -398,7 +434,9 @@ function pushWindow(detail){
 function pushScraps(p,prevX){
  const d=p.x-prevX;if(!d||p.y<floor(p)-6||p.state==="lift")return;
  const s=size(p),edge=p.x+(d>0?s.w*.75:s.w*.25),dir=Math.sign(d);
- for(const strip of scraps)if(strip.grounded&&Math.abs(strip.x-edge)<18)strip.v=clamp(strip.v+dir*Math.min(.22,Math.abs(d)*.21),-2,2);
+ let touched=false;
+ for(const strip of scraps){const gap=Math.abs(strip.x-edge);if(strip.grounded&&gap<24){strip.v=clamp(strip.v+dir*Math.min(.22,Math.abs(d)*.10)*(1-gap/24),-1.8,1.8);touched=true}}
+ if(touched&&Math.abs(d)>.2)sound("scraps");
 }
 function hoverScraps(now,step){
  if(!mouseFloor||!step||!scraps.length)return;
@@ -407,15 +445,16 @@ function hoverScraps(now,step){
  // Continue to push while the cursor is resting in contact with the pile.
  const hit=document.elementFromPoint?.(m.clientX,m.clientY);
  if(hit?.closest?.(".mw-window,.ws-widget,.ws-sticky,.ws-drawer,.ws-attendance-sheet")){mouseFloor=null;return}
- const dx=now-m.at<110?m.dx:0;
+ const dx=now-m.at<110?m.dx:0;let touched=false;
  for(const p of scraps){
   if(!p.grounded)continue;
   const d=Math.hypot(p.x+2-m.x,h-2-p.y-m.y);
   if(d>=24)continue;
   const dir=Math.abs(dx)>.5?Math.sign(dx):(p.x+2>=m.x?1:-1);
-  const force=(1-d/24)*(.75+Math.min(1.35,Math.abs(dx)*.12));
-  p.v=clamp(p.v+step*dir*force,-3.8,3.8);
+  const force=(1-d/24)*(.24+Math.min(.42,Math.abs(dx)*.045));
+  p.v=clamp(p.v+step*dir*force,-2.1,2.1);touched=true;
  }
+ if(touched&&Math.abs(dx)>.7)sound("scraps");
 }
 function tickProps(now,dt){
  if(!shredder)return;
@@ -453,15 +492,19 @@ function tickProps(now,dt){
  ctx.clearRect(0,0,w,48);
  hoverScraps(now,step);
  const count=new Map(),palette=["#e5dfc7","#f4efdc","#cfd5c4","#ede7d4"];
+ for(const s of scraps)if(s.grounded){const bin=Math.floor(s.x/9);count.set(bin,(count.get(bin)||0)+1)}
  for(const s of scraps){
-  s.x+=s.v*step;if(s.x<1||s.x>w-2){s.x=clamp(s.x,1,w-2);s.v*=-.25}
-  s.v*=Math.pow(.94,step);
-  const bin=Math.floor(s.x/4),n=count.get(bin)||0;count.set(bin,n+1);
-  // Occupancy creates low mounds. Grounded strips follow the mound rather than bouncing.
-  const level=Math.min(18,Math.floor(n/2)*1.55)+1;
+  const bin=Math.floor(s.x/9),left=count.get(bin-1)||0,right=count.get(bin+1)||0,own=count.get(bin)||0;
+  // Dense patches gently spread sideways rather than forming a column.
+  if(s.grounded&&own>3){const bias=left===right?((s.x%9)<4.5?-1:1):Math.sign(left-right);s.v=clamp(s.v+bias*Math.min(.13,own*.012)*step,-2.1,2.1)}
+  s.x+=s.v*step;if(s.x<2||s.x>w-3){s.x=clamp(s.x,2,w-3);s.v*=-.25}
+  s.v*=Math.pow(.91,step);
+  const density=own+(left+right)*.48;
+  const level=1+Math.min(6,Math.sqrt(density)*.62)*(.3+((s.color*7+Math.floor(s.x))%7)/10);
   if(!s.grounded){s.vy+=step*.22;s.y-=s.vy*step;if(s.y<=level){s.y=level;s.grounded=true}}
-  else s.y+=(level-s.y)*Math.min(1,.20*step);
-  ctx.fillStyle=palette[s.color];ctx.fillRect(Math.round(s.x),46-Math.round(s.y),4+(s.color%3),s.color===1?3:2);
+  else s.y+=(level-s.y)*Math.min(1,.16*step);
+  ctx.fillStyle=palette[s.color];ctx.fillRect(Math.round(s.x),46-Math.round(s.y),4+(s.color%3),s.color===1?2:1);
+
  }
 }
 function searchPaper(query,root,onPlace){

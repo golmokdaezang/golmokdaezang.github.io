@@ -207,7 +207,7 @@ function showAttendance(){
   try{
    const record=await recordAttendance();
    slot.replaceChildren(node("span","출 근","ws-attendance-stamp-title"),node("small",record.date.replaceAll("-",".")),node("span","확 인","ws-attendance-stamp-foot"));
-   slot.classList.add("is-stamped");slot.setAttribute("aria-label","출근 확인 완료");
+   slot.classList.add("is-stamped");window.MarineAudio?.play("stamp");slot.setAttribute("aria-label","출근 확인 완료");
    fields.lastElementChild.textContent=record.date.replaceAll("-",".");
    const stats=MarineWindows.get("stats");if(stats&&activityTab==="attendance")mountActivity(stats.content);
    setTimeout(closeAttendance,1050);
@@ -234,7 +234,7 @@ function mountAttendance(root){
  if(!attendanceRecords().some(x=>x.date===today))root.append(button("오늘 출근확인서 열기",showAttendance));
 }
 
-async function updateMail(next){if(!admin||!sync)throw Error("관리자 전용 공유 저장 설정이 필요합니다.");const prev=mail;mail=window.MarineExtras.cleanMail(next);try{await savePrivate();renderIcons();window.dispatchEvent(new CustomEvent("marine:missions-changed"))}catch(e){mail=prev;throw e}}
+async function updateMail(next){if(!admin||!sync)throw Error("관리자 전용 공유 저장 설정이 필요합니다.");const prev=mail;mail=window.MarineExtras.cleanMail(next);try{await savePrivate();renderIcons();if(mail.some(m=>m.box==="inbox"&&!prev.some(x=>x.id===m.id)))window.MarineAudio?.play("mail");window.dispatchEvent(new CustomEvent("marine:missions-changed"))}catch(e){mail=prev;throw e}}
 // Local, fictional discharge applications. Different stores for owner and visitors.
 let dischargeState={records:[],mail:[]};
 const dischargeKey=()=>admin?"marine-discharge-admin-v1":"marine-discharge-guest-v1";
@@ -271,7 +271,7 @@ function processDischarges(){
   messages.push(dischargeMessage(r.id+"-result","전역지원 심사 결과 통보","해군본부 인사과\n전역지원 심사 결과 통보\n────────────────────\n문서번호: "+r.number+"\n지원자: "+r.name+"\n전역 희망일: "+r.date+"\n\n처리 결과: 반려\n사유: "+reason+"\n\n귀하는 기존 소속에서 업무를 지속하여 주시기 바랍니다.\n\n해군본부 인사과 · 가상 통보","인사과","inbox",r.due));
   messages.push(dischargeMessage(r.id+"-supervisor","상급자 전달 사항","전역지원서를 확인했습니다.\n\n"+comment+"\n\n— 중앙 기록국 당직 책임자","중앙 기록국 상급자","inbox",r.due+1));
  }
- try{storeDischarge({records:dischargeState.records.map(r=>due.includes(r)?{...r,done:true}:r),mail:window.MarineExtras.cleanMail([...dischargeState.mail,...messages])});notifyDischargeMail();window.MarineExtras.announce($("desktop"),["본부 우편이 도착했습니다. 전역지원 심사 결과를 확인하십시오."])}catch(e){console.warn("가상 우편 저장 실패",e)}
+ try{storeDischarge({records:dischargeState.records.map(r=>due.includes(r)?{...r,done:true}:r),mail:window.MarineExtras.cleanMail([...dischargeState.mail,...messages])});notifyDischargeMail();window.MarineAudio?.play("mail");window.MarineExtras.announce($("desktop"),["본부 우편이 도착했습니다. 전역지원 심사 결과를 확인하십시오."])}catch(e){console.warn("가상 우편 저장 실패",e)}
 }
 function mountDischarge(root){
  const pending=dischargeState.records.find(r=>!r.done);
@@ -611,7 +611,7 @@ function mountSummonHatch(){
  knob.classList.add("ws-hatch-handle");call.setAttribute("aria-label","대장님 호출");call.title="대장님 호출";door.title="옆으로 밀어서 열기";door.setAttribute("aria-label","통신함 문 열기");shell.setAttribute("aria-label","숨겨진 통신함");door.append(panel,knob);cavity.append(lamp,call);shell.append(cavity,door);$("work").append(shell);summonHatch=shell;
  let opened=false,gesture=null;
  const direction=()=>shell.dataset.openSide==="right"?1:-1;
- function setOpen(value){const wasOpen=opened;opened=!!value;if(wasOpen&&!opened){shell.classList.add("is-closing");setTimeout(()=>shell.classList.remove("is-closing"),300)}else if(opened)shell.classList.remove("is-closing");shell.classList.toggle("is-open",opened);door.style.removeProperty("--hatch-slide");door.setAttribute("aria-expanded",String(opened));door.setAttribute("aria-label",opened?"통신함 문 닫기":"통신함 문 열기");door.title=opened?"드래그해서 닫기":"드래그해서 열기";call.disabled=!opened;call.tabIndex=opened?0:-1;cavity.setAttribute("aria-hidden",String(!opened))}
+ function setOpen(value){const wasOpen=opened;opened=!!value;if(wasOpen!==opened)window.MarineAudio?.play("door");if(wasOpen&&!opened){shell.classList.add("is-closing");setTimeout(()=>shell.classList.remove("is-closing"),300)}else if(opened)shell.classList.remove("is-closing");shell.classList.toggle("is-open",opened);door.style.removeProperty("--hatch-slide");door.setAttribute("aria-expanded",String(opened));door.setAttribute("aria-label",opened?"통신함 문 닫기":"통신함 문 열기");door.title=opened?"드래그해서 닫기":"드래그해서 열기";call.disabled=!opened;call.tabIndex=opened?0:-1;cavity.setAttribute("aria-hidden",String(!opened))}
  function reset(){gesture=null;shell.classList.remove("is-dragging");door.style.removeProperty("--hatch-slide")}
  door.addEventListener("pointerdown",e=>{if(e.button!==0)return;const width=door.offsetWidth||44;gesture={id:e.pointerId,x:e.clientX,width,base:opened?width:0,moved:false};try{door.setPointerCapture(e.pointerId)}catch{}});
  door.addEventListener("pointermove",e=>{if(!gesture||e.pointerId!==gesture.id)return;const dx=e.clientX-gesture.x;if(Math.abs(dx)>4)gesture.moved=true;if(gesture.moved){shell.classList.add("is-dragging");door.style.setProperty("--hatch-slide",(direction()*Math.max(0,Math.min(gesture.width,gesture.base+dx*direction())))+"px");e.preventDefault()}});
@@ -1237,6 +1237,7 @@ function mountSettings(root){
  const desktopPanel=panel("바탕화면"),petsPanel=panel("캐릭터"),memoPanel=panel("메모장");memoPanel.append(button("메모장 열기",()=>openApp("notes")));
  if(window.MarinePets)window.MarinePets.mountSettings(petsPanel,{admin,value:settings.pets,save:async val=>{const prev=settings.pets;settings.pets=val;try{return await savePublic()}catch(e){settings.pets=prev;throw e}}});
  if(!admin){root.append(button("관리자 로그인",()=>location.href="/login/"));return}
+ const soundPanel=panel("효과음");window.MarineAudio?.mount(soundPanel);
  const personnelPanel=panel("인사기록"),internetPanel=panel("인터넷"),newsPanel=panel("신문"),announcePanel=panel("알림"),folderPanel=panel("폴더");
  const form=node("div",null,"ws-form"),name=field(form,"직원증 이름",settings.name),job=field(form,"직원증 분야",settings.field),hist=field(form,"공개 이력 (한 줄에 제목 | 설명)",settings.history.map(x=>x.title+" | "+x.text).join("\n"),true),secret=field(form,"사용자 지정 비밀 검색어 (한 줄에 검색어 | 제목 | 내용)",settings.secrets.map(x=>x.key+" | "+x.title+" | "+x.text).join("\n"),true);
  const newsLabel=node("label","보안 뉴스 폴더"),news=node("select"),auto=node("option","보안뉴스 폴더 전체");auto.value="";news.append(auto);for(const b of securityNewsBooks()){const o=node("option",b.name);o.value=b.slug;news.append(o)}news.value=securityNewsBooks().some(b=>b.slug===settings.newsFolder)?settings.newsFolder:"";newsLabel.append(news);form.append(newsLabel);

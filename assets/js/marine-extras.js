@@ -214,7 +214,7 @@ function newspaper(root,posts,open,dateLabel,coverUrl,layout=[],editor=null,fill
  }
  function move(delta){
   const next=clamp(page+delta,0,pages.length-1);if(next===page)return false;
-  page=next;editor?.onPageChange?.(page);paper.classList.remove("mx-swipe-next","mx-swipe-prev");paper.style.removeProperty("--mx-drag-x");draw();void paper.offsetWidth;paper.classList.add(delta>0?"mx-swipe-next":"mx-swipe-prev");root.scrollTop=0;return true;
+  page=next;window.MarineAudio?.play("page");editor?.onPageChange?.(page);paper.classList.remove("mx-swipe-next","mx-swipe-prev");paper.style.removeProperty("--mx-drag-x");draw();void paper.offsetWidth;paper.classList.add(delta>0?"mx-swipe-next":"mx-swipe-prev");root.scrollTop=0;return true;
  }
  paper.addEventListener("pointerdown",e=>{if(e.button!==0||e.target.closest("button,a,input,textarea,select")||(editor&&e.target.closest("[draggable=true]")))return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY};swiping=false});
  paper.addEventListener("pointermove",e=>{if(!gesture||gesture.id!==e.pointerId)return;const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;if(!swiping&&Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){gesture=null;return}if(!swiping&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)){swiping=true;paper.classList.add("mx-news-dragging");try{paper.setPointerCapture(e.pointerId)}catch{}}if(swiping){e.preventDefault();paper.style.setProperty("--mx-drag-x",Math.max(-160,Math.min(160,dx*.65))+"px")}});
