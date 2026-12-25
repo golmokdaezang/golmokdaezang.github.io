@@ -150,25 +150,3 @@
 
 #desktop #marine-sound-panel{max-height:calc(100% - 20px);overflow:auto}
 #desktop .mp-sound-settings select{width:100%;margin-top:4px;font:inherit;color:inherit;background:var(--paper,#e1e3d6)}
-
-/* Chair seating: fixed furniture, lowered torso and separately bent legs. */
-#marine-pet-layer [data-chair=placed] .mp-chair,#marine-pet-layer [data-chair=seat] .mp-chair{width:115%;height:74%;left:-7.5%;bottom:0}
-#marine-pet-layer [data-chair=placed] .mp-chair-back,#marine-pet-layer [data-chair=seat] .mp-chair-back{height:70%;top:0}
-#marine-pet-layer [data-chair=placed] .mp-chair-seat,#marine-pet-layer [data-chair=seat] .mp-chair-seat{top:72%;height:13%}
-#marine-pet-layer [data-chair=placed] .mp-chair-feet,#marine-pet-layer [data-chair=seat] .mp-chair-feet{top:78%;bottom:0}
-#marine-pet-layer [data-chair=seat] .mp-sprite{clip-path:inset(0 0 38% 0);transform:translateY(calc(var(--mp-foot,0px) + 16%));animation:mp-sit-body-v2 .42s steps(6,end) both}
-#marine-pet-layer [data-chair=seat] .mp-seat-legs{clip-path:none;transform:none;background:none;animation:mp-seat-legs-in .42s steps(5,end) both}
-#marine-pet-layer [data-chair=seat] .mp-seat-legs::before,#marine-pet-layer [data-chair=seat] .mp-seat-legs::after{content:"";position:absolute;top:74%;width:23%;height:20%;background:linear-gradient(to bottom,var(--mp-trouser,#aeb4b0) 0 45%,var(--mp-trouser-dark,#858f8d) 45% 65%,#e2e1d3 65% 88%,#37454b 88%);border:1px solid #37454b;box-shadow:1px 1px #263d4860;clip-path:polygon(0 0,90% 0,90% 58%,100% 58%,100% 100%,0 100%)}
-#marine-pet-layer [data-chair=seat] .mp-seat-legs::before{left:19%}
-#marine-pet-layer [data-chair=seat] .mp-seat-legs::after{right:19%}
-#marine-pet-layer [data-pet=kizaru]{--mp-trouser:#c1b078;--mp-trouser-dark:#928055}
-#marine-pet-layer [data-pet=aokiji]{--mp-trouser:#d8ded5;--mp-trouser-dark:#9facaa}
-#marine-pet-layer .mp-chair-front{display:none;position:absolute;inset:0;pointer-events:none;z-index:3}
-#marine-pet-layer [data-chair=placed] .mp-chair-front,#marine-pet-layer [data-chair=seat] .mp-chair-front{display:block}
-#marine-pet-layer .mp-chair-front::before,#marine-pet-layer .mp-chair-front::after{content:"";position:absolute;top:65%;width:11%;height:17%;background:#8e7b60;border:1px solid #4b4840;border-top:3px solid #b7a17d}
-#marine-pet-layer .mp-chair-front::before{left:-4%}
-#marine-pet-layer .mp-chair-front::after{right:-4%}
-#marine-pet-layer [data-chair=placed][data-state=chairStand] .mp-sprite{animation:mp-stand-body-v2 .32s steps(5,end) both}
-@keyframes mp-sit-body-v2{from{clip-path:inset(0 0 0 0);transform:translateY(var(--mp-foot,0px))}to{clip-path:inset(0 0 38% 0);transform:translateY(calc(var(--mp-foot,0px) + 16%))}}
-@keyframes mp-stand-body-v2{from{clip-path:inset(0 0 38% 0);transform:translateY(calc(var(--mp-foot,0px) + 16%))}to{clip-path:inset(0 0 0 0);transform:translateY(var(--mp-foot,0px))}}
-@media(prefers-reduced-motion:reduce){#marine-pet-layer [data-chair=seat] .mp-sprite,#marine-pet-layer [data-chair=seat] .mp-seat-legs,#marine-pet-layer [data-chair=seat] .mp-chair-front,#marine-pet-layer [data-chair=placed][data-state=chairStand] .mp-sprite{animation:none}}

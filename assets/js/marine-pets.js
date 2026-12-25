@@ -22,26 +22,9 @@ function removeLocal(){try{localStorage.removeItem(LOCAL)}catch{}}
 const elt=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const clamp=(n,a,b)=>Math.max(a,Math.min(Math.max(a,b),n)), rnd=(a,b)=>a+Math.random()*(b-a);
 const sound=name=>window.MarineAudio?.play(name);
-const WEATHER_LINES={
- snow:{akainu:"눈이 오는군.",kizaru:"이야~ 제법 춥군.",aokiji:"좋은 날씨네."},
- deep:{akainu:"누가 좀 치우게.",kizaru:"꽤 많이 쌓였어~",aokiji:"이대로 둬도 되겠는데."},
- snowman:{akainu:"나쁘지않군.",kizaru:"오오~ 제법이군.",aokiji:"잘 만들었네. 귀엽다."},
- collapse:{akainu:"다시 만들게.",kizaru:"이런이런~",aokiji:"아깝네."},
- rain:{akainu:"젠장 비가 오는군.",kizaru:"우산이 필요하겠어~",aokiji:"비가 오네.."},
- sea:{akainu:"잔잔하군.",kizaru:"평화롭구만~",aokiji:"바람이 좋네"}
-};
-const REST_LINES={get:{akainu:"잠시 쉬지.",kizaru:"좀 앉아 볼까~",aokiji:"어디 좀 앉자고."},sit:{akainu:"흠.",kizaru:"편하구만~",aokiji:"이제 좀 낫네."},lift:{akainu:"내려놓게.",kizaru:"쉬고 있었는데 말이지~",aokiji:"조금만 더 쉬자고."},paper:{akainu:"처리하지.",kizaru:"어디 보자~",aokiji:"이걸 또?"}};
-function weather(kind,token,x){
- if(!config.talk||!WEATHER_LINES[kind])return;
- const now=performance.now();
- for(const p of pets.values()){
-  if(!eligiblePet(p)||p.bubbleUntil||now-(p.weatherAt??-Infinity)<6500||Number.isFinite(x)&&Math.abs(p.x+size(p).w/2-x)>155)continue;
-  p.weatherSeen ||= {};const seen=p.weatherSeen[kind] ||= new Set();if(seen.has(token))continue;if(seen.size>=64)seen.delete(seen.values().next().value);seen.add(token);p.weatherAt=now;p.lastAction=now;speak(p,WEATHER_LINES[kind][p.id]); 
- }
-}
 const PILE_LINES={akainu:"정리 좀 하게.",kizaru:"많이도 쌓였군~",aokiji:"청소해야겠는데."};
 const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
-let work,layer,config=defaults(),publicConfig=defaults(),admin=false,raf=0,last=0,started=false,drag=null,seenAt=0,meetingAt=0,restWakeAt=0;
+let work,layer,config=defaults(),publicConfig=defaults(),admin=false,raf=0,last=0,started=false,drag=null,seenAt=0,meetingAt=0;
 const pets=new Map(),foods=new Map();
 // Fictional desktop props: no archive, filesystem, or database calls.
 let shredder=null,confetti=null,ctx=null,paperDrag=null,searchGrab=null,shredJob=null,shredUntil=0,nextPaper=0,nextRest=0,sweep=null,mouseFloor=null;
@@ -169,8 +152,8 @@ function clickPet(p){
  if(p.state!=="drop"&&!p.hop&&!p.grip)setState(p,"idle");
  speak(p,p.clickCount>=3?t.repeat:t.click);
 }
-function addPet(id){const t=TYPES[id],el=elt("button","mp-pet");el.type="button";el.dataset.pet=id;el.setAttribute("aria-label",t.name+" · 클릭하거나 드래그");el.style.setProperty("--mp-sheet",'url("'+BASE+id+'.png?v=2")');const shadow=elt("span","mp-shadow"),sprite=elt("span","mp-sprite"),b=elt("span","mp-bubble");b.hidden=true;b.setAttribute("aria-hidden","true");const chair=elt("span","mp-chair"),seatLegs=elt("span","mp-seat-legs"),chairFront=elt("span","mp-chair-front"),held=elt("span","mp-held-paper"),light=elt("span","mp-lantern");
- chair.append(elt("i","mp-chair-back"),elt("i","mp-chair-seat"),elt("i","mp-chair-feet"));seatLegs.setAttribute("aria-hidden","true");chair.hidden=held.hidden=light.hidden=true;el.append(shadow,chair,sprite,seatLegs,chairFront,held,light,b);layer.append(el);const zone=safeZone();const p={id,el,sprite,chair,held,light,bubble:b,x:clamp(35+ids.indexOf(id)*70,0,zone.right-config.size),y:0,dir:0,state:"idle",start:0,until:0,next:performance.now()+rnd(1500,5000),target:0,lastAction:performance.now(),bubbleUntil:0,foodDue:performance.now()+1000+ids.indexOf(id)*1200};
+function addPet(id){const t=TYPES[id],el=elt("button","mp-pet");el.type="button";el.dataset.pet=id;el.setAttribute("aria-label",t.name+" · 클릭하거나 드래그");el.style.setProperty("--mp-sheet",'url("'+BASE+id+'.png?v=2")');const shadow=elt("span","mp-shadow"),sprite=elt("span","mp-sprite"),b=elt("span","mp-bubble");b.hidden=true;b.setAttribute("aria-hidden","true");const chair=elt("span","mp-chair"),seatLegs=elt("span","mp-seat-legs"),held=elt("span","mp-held-paper"),light=elt("span","mp-lantern");
+ chair.append(elt("i","mp-chair-back"),elt("i","mp-chair-seat"),elt("i","mp-chair-feet"));seatLegs.setAttribute("aria-hidden","true");chair.hidden=held.hidden=light.hidden=true;el.append(shadow,chair,sprite,seatLegs,held,light,b);layer.append(el);const zone=safeZone();const p={id,el,sprite,chair,held,light,bubble:b,x:clamp(35+ids.indexOf(id)*70,0,zone.right-config.size),y:0,dir:0,state:"idle",start:0,until:0,next:performance.now()+rnd(1500,5000),target:0,lastAction:performance.now(),bubbleUntil:0,foodDue:performance.now()+1000+ids.indexOf(id)*1200};
 p.y=floor(p);pets.set(id,p);setState(p,"idle");paintFrame(p,0);draw(p);
 el.addEventListener("pointerdown",e=>begin(e,p,false));el.addEventListener("click",e=>{if(e.detail===0){clickPet(p)}});return p}
 function spawnFood(id,point){
@@ -190,10 +173,10 @@ function spawnFood(id,point){
 }
 function foodDraw(f){f.el.style.setProperty("--mp-x",Math.round(f.x)+"px");f.el.style.setProperty("--mp-y",Math.round(f.y)+"px")}
 function feed(p,f){if(!p||p.action||p.hop||p.grip||!f||p.id!==f.id||!foods.has(f.id)||(p.state==="lift"||p.state==="drop"))return false;f.el.remove();foods.delete(f.id);p.lastAction=performance.now();p.foodDue=p.lastAction+config.food*1000;p.next=p.lastAction+4000;p.dir=0;setState(p,"eat",2800);speak(p,TYPES[p.id].eat,2600);return true}
-function begin(e,item,isFood){if(e.button!==0||drag||paperDrag||searchGrab)return;seenAt=performance.now();e.preventDefault();e.stopPropagation();const old={x:item.x,y:item.y};drag={item,isFood,id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:old.x,oy:old.y,moved:false,platform:item.platform,resting:!isFood&&item.action?.kind==="rest"};try{item.el.setPointerCapture(e.pointerId)}catch{}
+function begin(e,item,isFood){if(e.button!==0||drag||paperDrag||searchGrab)return;seenAt=performance.now();e.preventDefault();e.stopPropagation();const old={x:item.x,y:item.y};drag={item,isFood,id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:old.x,oy:old.y,moved:false,platform:item.platform};try{item.el.setPointerCapture(e.pointerId)}catch{}
 item.el.addEventListener("pointermove",move);item.el.addEventListener("pointerup",end);item.el.addEventListener("pointercancel",cancel);item.el.addEventListener("lostpointercapture",cancel);}
 function move(e){if(!drag||e.pointerId!==drag.id)return;const d=drag,p=d.item,dx=(e.clientX-d.sx)*(dims().w/(layer.getBoundingClientRect().width||1)),dy=(e.clientY-d.sy)*(dims().h/(layer.getBoundingClientRect().height||1));if(!d.moved&&Math.hypot(dx,dy)<4)return;
-if(!d.moved){d.moved=true;if(d.isFood)p.el.dataset.drag="true";else{cancelPetAction(p);clearSurface(p);p.light.hidden=true;p.lastAction=performance.now();d.liftedAt=p.lastAction;d.holdSpoken=false;p.summonPending=false;p.summonDrop=false;setState(p,"lift");p.dir=0;paintFrame(p,6);sound("lift");speak(p,d.resting?REST_LINES.lift[p.id]:TYPES[p.id].lift)}}
+if(!d.moved){d.moved=true;if(d.isFood)p.el.dataset.drag="true";else{cancelPetAction(p);clearSurface(p);p.light.hidden=true;p.lastAction=performance.now();d.liftedAt=p.lastAction;d.holdSpoken=false;p.summonPending=false;p.summonDrop=false;setState(p,"lift");p.dir=0;paintFrame(p,6);sound("lift");speak(p,TYPES[p.id].lift)}}
 const b=d.isFood?{x:dims().w-22,y:dims().h-22}:bounds(p);p.x=clamp(d.ox+dx,0,b.x);p.y=clamp(d.oy+dy,0,b.y);if(d.isFood)foodDraw(p);else draw(p)}
 function finish(e,canceled){if(!drag||e.pointerId!==drag.id)return;const d=drag,p=d.item;drag=null;p.el.removeEventListener("pointermove",move);p.el.removeEventListener("pointerup",end);p.el.removeEventListener("pointercancel",cancel);p.el.removeEventListener("lostpointercapture",cancel);try{if(p.el.hasPointerCapture(e.pointerId))p.el.releasePointerCapture(e.pointerId)}catch{}
 if(d.isFood){
@@ -234,10 +217,9 @@ if(config.talk&&scraps.length>=145&&now>=pileTalkAt){
 const list=[...pets.values()].some(p=>p.platform||p.hop||p.grip||p.state==="drop")?surfaces():[];
 for(const p of pets.values()){
  const priorX=p.x;
- if(p.bubbleUntil&&now>=p.bubbleUntil){p.bubble.hidden=true;p.bubbleUntil=0;if(p.queuedSpeech){const msg=p.queuedSpeech;p.queuedSpeech=null;speak(p,msg)}}
  if(p.action&&drag?.item!==p){tickPetAction(p,now,dt);paintPet(p,now,reduce);pushScraps(p,priorX);continue}
 
-
+ if(p.bubbleUntil&&now>=p.bubbleUntil){p.bubble.hidden=true;p.bubbleUntil=0;if(p.queuedSpeech){const msg=p.queuedSpeech;p.queuedSpeech=null;speak(p,msg)}}
  if(p.state==="lift"&&drag?.item===p&&drag.moved&&!drag.holdSpoken&&now-drag.liftedAt>=4000){drag.holdSpoken=true;speak(p,TYPES[p.id].hold)}
  if(p.state==="drop"&&drag?.item!==p){
   p.light.hidden=true;const fy=floor(p),next=reduce?fy:Math.min(fy,p.y+dt*.85);
@@ -269,10 +251,10 @@ function start(target,settings,isAdmin){if(started)return;work=target;if(!work)r
 function setPublic(v){publicConfig=clean(v);apply(publicConfig)}
 function notify(kind){if(!["report","mission","promotion"].includes(kind))return;for(const p of pets.values()){if(p.action||p.hop||p.grip||p.state==="lift"||p.state==="drop"||drag?.item===p)continue;setState(p,"cheer",2200);p.dir=0;speak(p,kind==="report"?TYPES[p.id].report:TYPES[p.id].cheer);p.lastAction=performance.now()}}
 window.addEventListener("marine:activity",e=>notify(e.detail?.kind));
-window.addEventListener("pointerdown",()=>{seenAt=restWakeAt=performance.now()},{passive:true});
+window.addEventListener("pointerdown",()=>{seenAt=performance.now()},{passive:true});
 window.addEventListener("pointermove",()=>{seenAt=performance.now()},{passive:true});
 
-window.addEventListener("keydown",()=>{seenAt=restWakeAt=performance.now()},{passive:true});
+window.addEventListener("keydown",()=>{seenAt=performance.now()},{passive:true});
 
 function machineRect(){
  const s=size(),h=s.h+14,w=Math.round(s.w*1.22)+12;
@@ -355,7 +337,7 @@ function givePaper(p,paper){
  if(!eligiblePet(p)||shredJob||!papers.has(paper.id))return false;
  paper.el.remove();papers.delete(paper.id);
  const now=performance.now(),profile=MOTION[p.id],above=!!p.platform;clearSurface(p);if(above)elevate(p,9000);p.action={kind:"shred",stage:above?"descend":profile.shredDelay?"prepare":"approach",start:now,inserted:false};shredJob=p;
- p.held.hidden=false;p.lastAction=now;p.bubble.hidden=true;p.bubbleUntil=0;p.queuedSpeech=null;p.dir=profile.shredDelay?0:p.dir;setState(p,above?"carry":profile.shredPose,0,now);speak(p,REST_LINES.paper[p.id]);return true;
+ p.held.hidden=false;p.lastAction=now;p.bubble.hidden=true;p.bubbleUntil=0;p.queuedSpeech=null;p.dir=profile.shredDelay?0:p.dir;setState(p,above?"carry":profile.shredPose,0,now);return true;
 }
 function cancelPetAction(p){
  const a=p.action;if(!a)return;
@@ -397,7 +379,7 @@ function tickPetAction(p,now,dt){
  }else{
   // Chair is borrowed from just outside the desktop and returned there on activity.
   const s=size(p),edge=a.side<0?-s.w-10:w+8,seat=clamp(a.seat,0,maxX);
-  p.y=floor(p);const wake=a.wake||restWakeAt>(a.started??a.start??now);
+  p.y=floor(p);const wake=a.wake||now-seenAt<REST_IDLE;
   if(wake&&a.stage==="out"){p.x=clamp(p.x,0,maxX);finishPetAction(p,now);return}
   if(wake&&a.stage==="back"){a.stage="return";p.el.dataset.chair="carry";setState(p,"chairWalk",0,now)}
   if(wake&&["place","sitDown","sit"].includes(a.stage)){
@@ -409,7 +391,7 @@ function tickPetAction(p,now,dt){
   }else if(a.stage==="place"&&now-a.start>=320){
    // Visible lowering onto the seat, instead of overlapping a standing sprite.
    a.stage="sitDown";a.start=now;p.el.dataset.chair="seat";setState(p,"chairSit",0,now);
-  }else if(a.stage==="sitDown"&&now-a.start>=420){a.stage="sit";p.dir=0;speak(p,REST_LINES.sit[p.id])}
+  }else if(a.stage==="sitDown"&&now-a.start>=420){a.stage="sit";p.dir=0}
   else if(a.stage==="sit"){p.x=seat;p.dir=0}
   else if(a.stage==="stand"&&now-a.start>=320){
    a.stage="return";p.el.dataset.chair="carry";setState(p,"chairWalk",0,now);
@@ -421,12 +403,12 @@ function maybeRest(now){
  if(now<nextRest||now-seenAt<REST_IDLE||reduced()||!config.speed||shredJob||[...pets.values()].some(p=>p.action))return;
  const p=[...pets.values()].find(p=>eligiblePet(p)&&!p.platform&&p.state==="idle");if(!p)return;
  const {w}=dims(),side=p.x<w/2?-1:1,seat=clamp(side<0?36:w-size(p).w-115,0,w-size(p).w);
- p.action={kind:"rest",stage:"out",side,seat,started:now};speak(p,REST_LINES.get[p.id]);setState(p,"walk",0,now);nextRest=now+150000;
+ p.action={kind:"rest",stage:"out",side,seat};p.bubble.hidden=true;p.bubbleUntil=0;setState(p,"walk",0,now);nextRest=now+150000;
 }
 function paintPet(p,now,reduce){
  const [first,count,period]=stateFrames[p.state]||stateFrames.idle;const tempo=["walk","carry","chairWalk"].includes(p.state)?period/MOTION[p.id].speed:period;paintFrame(p,reduce?first:first+Math.floor((now-p.start)/tempo)%count);
  const dark=work?.closest("#desktop")?.dataset.uiMode==="dark";p.light.hidden=!(dark&&p.state==="walk"&&!p.action&&drag?.item!==p);
- draw(p);window.MarineWeather?.petContact({id:p.id,x:p.x,y:p.y,w:size(p).w,h:size(p).h,state:p.state});
+ draw(p);
 }
 function pushWindow(detail){
  if(!detail||!layer)return;const {before,after}=detail;if(!before||!after)return;
@@ -598,5 +580,5 @@ function searchFood(query,root,onPlace){
  }
  list.append(status);root.append(list);return true;
 }
-window.MarinePets={clean,start,mountSettings,notify,searchFood,searchPaper,summon,weather};
+window.MarinePets={clean,start,mountSettings,notify,searchFood,searchPaper,summon};
 })();
