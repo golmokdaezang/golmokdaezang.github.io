@@ -785,6 +785,11 @@ async function mountResume(root){
   const activity=section("이력 및 활동"),activityTable=table(["기간","활동 및 상세 내용"]);activityTable.t.classList.add("ws-resume-activity-table");
   for(const a of arr(data.activities)){const detail=node("div",null,"ws-resume-detail");detail.append(node("strong",cleanText(a.title,200)));if(a.description)detail.append(node("p",cleanText(a.description,3000)));try{const u=new URL(a.url);if(["http:","https:"].includes(u.protocol)){const link=node("a","관련 링크");link.href=u.href;link.target="_blank";link.rel="noopener noreferrer";detail.append(link)}}catch{}appendRow(activityTable.body,[cleanText(a.date,100),detail])}
   if(!arr(data.activities).length)appendRow(activityTable.body,["—","등록된 활동 없음"]);activity.append(activityTable.t);
+  const certificates=section("자격증"),certificateTable=table(["자격증명","발급기관","취득일"]);
+  const certificateRows=arr(data.certificates).filter(a=>cleanText(a.title,200));
+  for(const a of certificateRows)appendRow(certificateTable.body,[cleanText(a.title,200),cleanText(a.issuer,200)||"—",cleanText(a.date,100)||"—"]);
+  if(!certificateRows.length){const row=node("tr"),cell=node("td","등록된 자격증 없음");cell.colSpan=3;row.append(cell);certificateTable.body.append(row)}
+  certificates.append(certificateTable.t);
   const tools=section("기술 및 관심 분야"),skills=table([],true);for(const a of arr(data.tools))appendRow(skills.body,[cleanText(a.label,100),cleanText(a.value,1000)],true);if(data.interests)appendRow(skills.body,["관심 분야",cleanText(data.interests,3000)],true);if(!skills.body.children.length)appendRow(skills.body,["—","등록된 내용 없음"],true);tools.append(skills.t);
   for(const a of arr(data.sections))section(cleanText(a.title,100)).append(node("p",cleanText(a.body,5000)));
   root.replaceChildren(page);
@@ -802,6 +807,7 @@ function editResume(root,data){
   area.append(button("항목 추가",()=>add()));form.append(area);groups.push({key,entries});
  }
  group("이력 및 활동","activities",[["date","날짜"],["title","제목"],["description","설명",true],["url","관련 링크"]]);
+ group("자격증","certificates",[["title","자격증명"],["issuer","발급기관"],["date","취득일 (예: 2026. 12.)"]]);
  group("기술 및 도구","tools",[["label","분류"],["value","내용",true]]);
  group("추가 항목","sections",[["title","제목"],["body","본문",true]]);
  const save=button("저장",async()=>{if(!name.value.trim()){status.textContent="이름을 입력하세요.";return}if(!confirm("공개 이력서를 수정할까요?"))return;save.disabled=true;
