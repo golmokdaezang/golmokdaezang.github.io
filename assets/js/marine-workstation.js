@@ -1143,6 +1143,7 @@ function mountInternet(root){
   if(!query)return;
   if(query==="손잡이"){handleSearchResult(results);return}
   const egg=eggAction(query);if(egg){renderEggResult(results,egg);return}
+  if(window.MarinePets?.searchTools(query,results,()=>MarineWindows.minimize("internet")))return;
   if(window.MarinePets?.searchPaper(query,results,()=>MarineWindows.minimize("internet")))return;
   if(window.MarinePets?.searchFood(query,results,()=>MarineWindows.minimize("internet")))return;
   const secret=settings.secrets.find(x=>x.key.trim().toLowerCase()===query);if(secret){const found=node("div",null,"ws-result ws-secret-result");found.append(node("h3",secret.title),node("p",secret.text));results.append(found);return}
@@ -1297,6 +1298,7 @@ async function init(){
   if(window.MarineBoot)await window.MarineBoot.finish();else $("boot-screen").hidden=true;
   window.MarineAudio?.play("bootReady");
   window.MarineExtras?.announce($("desktop"),settings.announcements||["오늘도 정상적으로 출근하셨습니다."]);pendingRewards();checkScheduleMails();if(admin)showAttendance();
+  try{window.MarineWeather?.start($("work"))}catch(e){console.warn("배경 효과 시작 실패",e)}
   try{window.MarinePets?.start($("work"),settings.pets,admin)}catch(e){console.warn("캐릭터 모듈 시작 실패",e)}
  }catch(e){window.MarineAudio?.play("error");$("desktop").hidden=true;$("boot-status").textContent="시스템을 시작하지 못했습니다. "+e.message;$("retry").hidden=false;$("boot-screen").classList.add("boot-error")}
 }

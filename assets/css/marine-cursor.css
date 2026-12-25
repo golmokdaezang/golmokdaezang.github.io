@@ -1,0 +1,35 @@
+@media (any-pointer:fine) and (forced-colors:none){
+html[data-marine-cursors]{
+--mc-arrow:url("/assets/images/marine-cursors/arrow.png") 2 2, default;
+--mc-pointer:url("/assets/images/marine-cursors/pointer.png") 12 2, pointer;
+--mc-grab:url("/assets/images/marine-cursors/grab.png") 16 15, grab;
+--mc-grabbing:url("/assets/images/marine-cursors/grabbing.png") 15 15, grabbing;
+--mc-wait:url("/assets/images/marine-cursors/wait.png") 15 15, wait;
+--mc-text:url("/assets/images/marine-cursors/text.png") 15 15, text;
+--mc-crosshair:url("/assets/images/marine-cursors/crosshair.png") 15 15, crosshair;
+--mc-resize-ew:url("/assets/images/marine-cursors/resize-ew.png") 15 15, ew-resize;
+--mc-resize-ns:url("/assets/images/marine-cursors/resize-ns.png") 15 15, ns-resize;
+--mc-resize-nwse:url("/assets/images/marine-cursors/resize-nwse.png") 15 15, nwse-resize;
+--mc-resize-nesw:url("/assets/images/marine-cursors/resize-nesw.png") 15 15, nesw-resize;
+--mc-denied:url("/assets/images/marine-cursors/denied.png") 15 15, not-allowed;
+cursor:var(--mc-arrow);
+}
+html[data-marine-cursors] [data-marine-cursor="arrow"]{cursor:var(--mc-arrow)!important}
+html[data-marine-cursors] [data-marine-cursor="pointer"]{cursor:var(--mc-pointer)!important}
+html[data-marine-cursors] [data-marine-cursor="grab"]{cursor:var(--mc-grab)!important}
+html[data-marine-cursors] [data-marine-cursor="grabbing"]{cursor:var(--mc-grabbing)!important}
+html[data-marine-cursors] [data-marine-cursor="wait"]{cursor:var(--mc-wait)!important}
+html[data-marine-cursors] [data-marine-cursor="text"]{cursor:var(--mc-text)!important}
+html[data-marine-cursors] [data-marine-cursor="crosshair"]{cursor:var(--mc-crosshair)!important}
+html[data-marine-cursors] [data-marine-cursor="resize-ew"]{cursor:var(--mc-resize-ew)!important}
+html[data-marine-cursors] [data-marine-cursor="resize-ns"]{cursor:var(--mc-resize-ns)!important}
+html[data-marine-cursors] [data-marine-cursor="resize-nwse"]{cursor:var(--mc-resize-nwse)!important}
+html[data-marine-cursors] [data-marine-cursor="resize-nesw"]{cursor:var(--mc-resize-nesw)!important}
+html[data-marine-cursors] [data-marine-cursor="denied"]{cursor:var(--mc-denied)!important}
+html[data-marine-cursors][data-marine-held="grabbing"],html[data-marine-cursors][data-marine-held="grabbing"] *{cursor:var(--mc-grabbing)!important}
+html[data-marine-cursors][data-marine-held="resize-ew"],html[data-marine-cursors][data-marine-held="resize-ew"] *{cursor:var(--mc-resize-ew)!important}
+html[data-marine-cursors][data-marine-held="resize-ns"],html[data-marine-cursors][data-marine-held="resize-ns"] *{cursor:var(--mc-resize-ns)!important}
+html[data-marine-cursors][data-marine-held="resize-nwse"],html[data-marine-cursors][data-marine-held="resize-nwse"] *{cursor:var(--mc-resize-nwse)!important}
+html[data-marine-cursors][data-marine-held="resize-nesw"],html[data-marine-cursors][data-marine-held="resize-nesw"] *{cursor:var(--mc-resize-nesw)!important}
+html[data-marine-cursors] #desktop #work.ws-handle-placing,html[data-marine-cursors] #desktop #work.ws-handle-placing :not(.mw-window):not(.mw-window *){cursor:var(--mc-crosshair)!important}
+}

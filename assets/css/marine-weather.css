@@ -25,3 +25,9 @@
 #desktop .mw-weather-snowtools button{flex:1;white-space:nowrap}
 #desktop .mw-weather-snowtools p{font-size:11px;line-height:1.6;margin:0;width:100%}
 @media(max-width:650px){#desktop #marineWeatherButton{padding:3px 5px;font-size:10px}}
+/* Snow is a child of each window/widget, so it moves in the exact same paint
+   transaction instead of tracking its position through a delayed canvas. */
+#work .mw-attached-snow{position:absolute;left:0;right:0;top:0;z-index:90;pointer-events:none;background:linear-gradient(#eff4ed 0 1px,#dce9e5 1px 100%);clip-path:polygon(0 18%,8% 18%,8% 0,23% 0,23% 18%,37% 18%,37% 0,53% 0,53% 18%,65% 18%,65% 0,83% 0,83% 18%,92% 18%,92% 0,100% 0,100% 100%,0 100%)}
+#work .mw-attached-snow[hidden]{display:none!important}
+
+#work .mw-snow-host{position:relative}

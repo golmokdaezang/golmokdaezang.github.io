@@ -22,9 +22,9 @@ function audio(){
 function audioWave(){if(ac?.state==="running"&&gain&&prefs.sound&&prefs.mode==="sea"&&!document.hidden){const v=(.64+.36*Math.sin(clock/1200))*prefs.volume/100*.27;gain.gain.setTargetAtTime(v,ac.currentTime,.2)}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch{}}
 function disposeProps(){for(const b of [...balls,...men])b.el.remove();balls.length=men.length=0;activeDrag=null}
-function clearSnow(){disposeProps();bank.fill(0);caps.clear();prints.length=0;collapseEvents.length=0;highSnow=false;seeded=false;accum=0}
+function clearSnow(){disposeProps();bank.fill(0);for(const cap of caps.values())cap.el.remove();caps.clear();prints.length=0;collapseEvents.length=0;highSnow=false;seeded=false;accum=0}
 function reset(){flakes.length=splashes.length=prints.length=boats.length=0;clearSnow();surfaces=[];nextCaps=0;petTracks.clear();nextBoat=clock+5000;nextSpeech=0;ctx?.clearRect(0,0,w,h);fx?.clearRect(0,0,w,h)}
-function setMode(mode){if(!MODES.includes(mode))return;if(prefs.mode!==mode){prefs.mode=mode;token++;reset()}save();refreshPanel();audio();ensureLoop()}
+function setMode(mode){if(!MODES.includes(mode))return;if(prefs.mode!==mode){const previous=prefs.mode;prefs.mode=mode;token++;reset();window.MarinePets?.weatherChanged?.(mode,previous)}save();refreshPanel();audio();ensureLoop()}
 function resize(){if(!work)return;const nw=work.clientWidth,nh=work.clientHeight;if(!nw||!nh||nw===w&&nh===h)return;const old=bank,ow=w;w=nw;h=nh;const n=Math.max(1,Math.ceil(w/12));bank=Array.from({length:n},(_,i)=>old.length?old[Math.min(old.length-1,Math.floor(i/n*old.length))]:0);back.width=front.width=w;back.height=front.height=h;back.style.width=front.style.width=w+"px";back.style.height=front.style.height=h+"px";for(const b of [...balls,...men]){if(ow)b.x=b.x/ow*w;b.x=clamp(b.x,b.r,w-b.r);b.y=h-b.r;drawProp(b)}puddles.length=0;for(let x=38;x<w-24;x+=115)puddles.push({x:x+rnd(-18,18),r:rnd(14,30)});nextCaps=0}
 function collectSurfaces(){
  const wr=work.getBoundingClientRect(),sx=w/(wr.width||1),sy=h/(wr.height||1);const current=[];
@@ -34,10 +34,24 @@ function collectSurfaces(){
   if(y<3||y>=h-3||right<0||x>w)continue;
   const id=e.dataset.memo?"memo:"+e.dataset.memo:e;
   const z=e.classList.contains("mw-window")?(parseFloat(e.style.zIndex)||100):e.classList.contains("mx-sticky")?10:2;
-  current.push({id,x:clamp(x,0,w),right:clamp(right,0,w),y,bottom,z});
+  current.push({id,el:e,x:clamp(x,0,w),right:clamp(right,0,w),y,bottom,z});
  }
  current.sort((a,b)=>a.y-b.y||b.z-a.z);surfaces=current;
- for(const key of caps.keys())if(!current.some(s=>s.id===key))caps.delete(key);
+ for(const [key,cap] of caps)if(!current.some(s=>s.id===key&&s.el===cap.el.parentElement)){cap.el.remove();caps.delete(key)}
+}
+function addCap(s){
+ let cap=caps.get(s.id);
+ if(!cap||cap.el.parentElement!==s.el){
+  cap?.el.remove();const el=node("span","mw-attached-snow");if(getComputedStyle(s.el).position==="static")s.el.classList.add("mw-snow-host");el.setAttribute("aria-hidden","true");s.el.append(el);cap={el,level:0};caps.set(s.id,cap);
+ }
+ cap.level=Math.min(7,cap.level+.11);const n=Math.round(cap.level);
+ if(cap.drawn!==n){cap.drawn=n;cap.el.style.height=n+"px";cap.el.hidden=n<1}
+}
+function cleanFloor(x,r,mode,target=x){
+ if(prefs.mode!=="snow"||!bank.length)return;
+ const start=clamp(Math.floor((x-r)/12),0,bank.length-1),end=clamp(Math.floor((x+r)/12),0,bank.length-1);
+ let moved=0;for(let i=start;i<=end;i++){let take=mode==="collect"?bank[i]:Math.min(bank[i],1.4);bank[i]-=take;moved+=take}
+ if(mode==="sweep"&&moved){const i=clamp(Math.floor(target/12),0,bank.length-1);bank[i]=Math.min(13,bank[i]+moved)}
 }
 function visibleTop(s,x){return !surfaces.some(t=>t!==s&&t.z>s.z&&x>=t.x&&x<=t.right&&t.y<s.y&&t.bottom>s.y-8)}
 function contact(x,oldY,newY){return surfaces.find(s=>x>=s.x&&x<=s.right&&oldY<s.y&&newY>=s.y&&visibleTop(s,x))}
@@ -72,12 +86,12 @@ function precip(dt){
  for(let j=0;j<count&&flakes.length<(snow?220:180);j++)flakes.push({x:rnd(0,w),y:-10,v:snow?rnd(32,69):rnd(340,580),vx:snow?rnd(-10,10):-85,s:snow?Math.random()<.65?2:3:1,phase:rnd(0,6.28)});
  for(let i=flakes.length-1;i>=0;i--){const f=flakes[i],old=f.y;f.y+=f.v*dt/1000;f.x+=((snow?Math.sin(clock/700+f.phase)*12:0)+f.vx)*dt/1000;if(f.x<0)f.x+=w;if(f.x>w)f.x-=w;
   const hit=contact(f.x,old,f.y);
-  if(hit){if(snow){const cap=caps.get(hit.id)||0;caps.set(hit.id,Math.min(7,cap+.11))}else if(Math.random()<.55)splash(f.x,hit.y);flakes.splice(i,1);continue}
+  if(hit){if(snow){addCap(hit)}else if(Math.random()<.55)splash(f.x,hit.y);flakes.splice(i,1);continue}
   if(f.y>=h-(snow?snowAt(f.x):0)){if(snow)addSnow(f.x,.63);else if(Math.random()<.4)splash(f.x,h-3);flakes.splice(i,1);continue}
   if(snow)rect(ctx,f.x,f.y,f.s,f.s,"#e6efebbb");else{ctx.strokeStyle="#a6c5cf77";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Math.round(f.x),Math.round(f.y));ctx.lineTo(Math.round(f.x+3),Math.round(f.y-11));ctx.stroke()}
  }
  if(snow){for(let i=0;i<bank.length;i++){const level=Math.round(bank[i]);if(level){rect(ctx,i*12,h-level,12,level,"#dbe5df");rect(ctx,i*12,h-level,12,1,"#edf4ed")}}
- for(const s of surfaces){const n=Math.round(caps.get(s.id)||0);if(n<1)continue;for(let x=Math.ceil(s.x/8)*8;x<s.right;x+=8)if(visibleTop(s,x)){const d=Math.max(1,n-((x/8)%3===0?1:0));rect(fx,x,s.y-d,Math.min(8,s.right-x),d,"#dce9e5");rect(fx,x,s.y-d,Math.min(8,s.right-x),1,"#f0f5ed")}}
+
  if(!seeded&&bank.some(v=>v>=2)){seeded=true;addBall();addBall()}
  for(let i=prints.length-1;i>=0;i--){const v=prints[i];if(clock-v.at>16000){prints.splice(i,1);continue}ctx.globalAlpha=1-(clock-v.at)/17000;rect(ctx,v.x-3,h-snowAt(v.x)+2,3,2,"#829d9b");rect(ctx,v.x+2,h-snowAt(v.x)+4,3,2,"#829d9b");ctx.globalAlpha=1}
  }else{for(const p of puddles){rect(ctx,p.x-p.r,h-5,p.r*2,3,"#95b8bd65");rect(ctx,p.x-p.r*.7,h-7,p.r*1.4,2,"#7199a6a0")}}
@@ -96,5 +110,5 @@ function start(target){if(work||!target)return;work=target;back=node("canvas","m
  document.addEventListener("keydown",e=>{unlocked=true;audio();if(e.key==="Escape"&&panel?.isConnected){panel.remove();panel=null;button.setAttribute("aria-expanded","false");button.focus()}},true);
  document.addEventListener("visibilitychange",()=>{ensureLoop();audio()});refreshPanel();ensureLoop()
 }
-window.MarineWeather={start,setMode,petContact,get:()=>({...prefs})};
+window.MarineWeather={start,setMode,petContact,cleanFloor,get:()=>({...prefs})};
 })();
