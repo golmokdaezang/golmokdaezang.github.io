@@ -29,14 +29,78 @@ let shredder=null,confetti=null,ctx=null,paperDrag=null,searchGrab=null,shredJob
 const papers=new Map(),scraps=[];let paperId=0;
 const PAPER_LIMIT=8,SCRAP_LIMIT=1200,REST_IDLE=90000;
 
-const stateFrames={idle:[0,2,420],walk:[2,4,160],lift:[6,4,110],eat:[10,4,230],sleep:[14,2,650],land:[16,2,100],cheer:[6,4,170],carry:[2,4,200],jump:[6,1,150],brace:[6,1,120],chairWalk:[2,4,180],chairSit:[0,1,500],inspect:[0,2,550],paperPause:[0,1,500],chairPlace:[0,1,500],chairStand:[0,1,500]};
+const stateFrames={idle:[0,2,420],walk:[2,4,160],lift:[6,4,110],eat:[10,4,230],sleep:[14,2,650],land:[16,2,100],cheer:[6,4,170],carry:[2,4,200],jump:[6,1,150],brace:[6,1,120],chairWalk:[2,4,180],chairSit:[0,1,500],inspect:[0,2,550],paperPause:[0,1,500],chairPlace:[0,1,500],chairStand:[0,1,500],edgeSit:[0,1,500]};
 function size(p){return {w:config.size,h:Math.round(config.size*1.2)}}
 function dims(){return {w:layer?.clientWidth||0,h:layer?.clientHeight||0}}
 function bounds(p){let {w,h}=dims(),s=size(p);return {x:Math.max(0,w-s.w),y:Math.max(0,h-s.h)}}
-// Taskbar top is the bottom edge of #work. All walking takes place on that single baseline.
+// Taskbar top is the ground; visible memo and window edges are optional platforms.
 function ground(p){return Math.max(0,dims().h-size(p).h)}
 function safeZone(){return {left:0,right:dims().w,floor:dims().h}}
 function floor(p){return ground(p)}
+// Use actual live DOM geometry, not saved desktop positions. Memo IDs survive re-rendering.
+function surfaces(){
+ const r=layer.getBoundingClientRect(),d=dims(),sx=d.w/(r.width||1),sy=d.h/(r.height||1);
+ return Array.from(work.querySelectorAll(".mw-window, #marine-memo-layer .mx-sticky")).flatMap(el=>{
+  if(el.hidden||!el.isConnected)return [];
+  const b=el.getBoundingClientRect(),left=clamp((b.left-r.left)*sx,0,d.w),right=clamp((b.right-r.left)*sx,0,d.w),top=(b.top-r.top)*sy;
+  if(!b.width||!b.height||right-left<config.size*.75||top<size().h||top>=d.h-4)return [];
+  const memo=el.dataset.memo;
+  return [{el,key:memo==null?el:"memo:"+memo,memo:memo!=null,left,right,top,z:memo==null?(Number(el.style.zIndex)||100)+1:9}];
+ });
+}
+function surfaceRange(p,s){return [s.left,Math.max(s.left,s.right-size(p).w)]}
+function exposed(p,s,x,list){
+ const mid=x+size(p).w/2;
+ // A surface covered by a higher window is not a landing target.
+ return !list.some(t=>t.key!==s.key&&t.z>s.z&&mid>=t.left&&mid<=t.right&&t.top<=s.top&&t.el.getBoundingClientRect().bottom>s.el.getBoundingClientRect().top);
+}
+function surfaceAt(p,list,from,to){
+ const mid=p.x+size(p).w/2;
+ return list.filter(s=>mid>=s.left&&mid<=s.right&&s.top-size(p).h>=from-12&&s.top-size(p).h<=to+1&&exposed(p,s,p.x,list))
+  .sort((a,b)=>a.top-b.top||b.z-a.z)[0];
+}
+function clearSurface(p){p.platform=null;p.hop=null;delete p.el.dataset.platform;p.el.style.setProperty("--mp-platform-z","")}
+function elevate(p,z){p.el.dataset.platform="true";p.el.style.setProperty("--mp-platform-z",String(z))}
+function landSurface(p,s,now){
+ p.hop=null;p.platform=s;const [lo,hi]=surfaceRange(p,s);p.x=clamp(p.x,lo,hi);p.y=s.top-size(p).h;
+ elevate(p,s.z);p.dir=0;setState(p,"land",220,now);p.next=now+rnd(1200,2600);
+}
+function fallSurface(p,now){clearSurface(p);elevate(p,9000);p.silentLand=true;setState(p,"drop",0,now)}
+function startHop(p,s,now){
+ const [lo,hi]=surfaceRange(p,s),x=clamp(p.x,lo,hi);
+ p.hop={key:s.key,x:p.x,y:p.y,start:now,duration:640+Math.min(300,Math.abs(x-p.x)*2),z:Math.max(p.platform.z,s.z)+1};p.platform=null;
+ elevate(p,p.hop.z);p.dir=x<p.x?1:2;setState(p,"jump",0,now);
+}
+function tickHop(p,list,now){
+ const a=p.hop,s=list.find(v=>v.key===a.key);
+ if(!s){fallSurface(p,now);return}
+ const [lo,hi]=surfaceRange(p,s),x=clamp(a.x,lo,hi),q=reduced()?1:clamp((now-a.start)/a.duration,0,1),end=s.top-size(p).h;
+ if(!exposed(p,s,x,list)){fallSurface(p,now);return}
+ p.x=a.x+(x-a.x)*q;p.y=Math.max(0,a.y+(end-a.y)*q-Math.sin(Math.PI*q)*Math.max(30,Math.abs(end-a.y)*.5+16));
+ if(q>=1)landSurface(p,s,now);
+}
+function tickSurface(p,list,now,dt,reduce){
+ const old=p.platform,s=list.find(v=>v.key===old.key);
+ if(!s){fallSurface(p,now);return}
+ const [lo,hi]=surfaceRange(p,s);
+ p.x=clamp(p.x+s.left-old.left,lo,hi);p.target=clamp(p.target+s.left-old.left,lo,hi);p.y=s.top-size(p).h;p.platform=s;elevate(p,s.z);
+ if(!exposed(p,s,p.x,list)){fallSurface(p,now);return}
+ if(p.until&&now>=p.until){setState(p,"idle",0,now);p.next=now+rnd(900,1800)}
+ if(p.state==="walk"){
+  const dx=p.target-p.x;if(!config.speed||reduce||Math.abs(dx)<2){setState(p,"idle",0,now);p.dir=0;p.next=now+rnd(500,1800)}
+  else{p.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*(config.speed===2?.072:.034)*MOTION[p.id].speed);p.dir=dx<0?1:2}
+ }else if(p.state==="idle"&&now>=p.next&&config.speed&&!reduce){
+  const options=list.filter(t=>{
+   if(t.key===s.key||Math.abs(t.top-s.top)>105)return false;
+   const [a,b]=surfaceRange(p,t),x=clamp(p.x,a,b);
+   return Math.abs(x-p.x)<=125&&Math.abs(x-p.x)+Math.abs(t.top-s.top)>18&&exposed(p,t,x,list);
+  });
+  if(options.length&&Math.random()<.36){startHop(p,options[Math.floor(Math.random()*options.length)],now);return}
+  if(p.id==="kizaru"&&Math.random()<.38){p.dir=0;setState(p,"edgeSit",rnd(3800,7000),now)}
+  else if(p.id==="aokiji"&&s.memo&&Math.random()<.52){p.dir=1;setState(p,"sleep",rnd(4500,8000),now)}
+  else{p.target=Math.random()<.5?lo:hi;setState(p,"walk",0,now);p.next=now+1800;}
+ }
+}
 const frameBottom=[45,45,48,45,48,45,43,44,43,44,45,45,45,45,45,45,46,46];
 function paintFrame(p,f){
  const trimmed=p.id==="aokiji"&&p.dir===1&&(f===14||f===15)?48:frameBottom[f];
@@ -56,7 +120,7 @@ function clickPet(p){
  if(p.action){if(p.action.kind==="rest")p.action.wake=true;return}
  p.clickCount=now-(p.lastClick??-Infinity)<1200?(p.clickCount||1)+1:1;
  p.lastClick=now;p.lastAction=now;p.next=now+2500;
- if(p.state!=="drop")setState(p,"idle");
+ if(p.state!=="drop"&&!p.hop)setState(p,"idle");
  speak(p,p.clickCount>=3?t.repeat:t.click);
 }
 function addPet(id){const t=TYPES[id],el=elt("button","mp-pet");el.type="button";el.dataset.pet=id;el.setAttribute("aria-label",t.name+" · 클릭하거나 드래그");el.style.setProperty("--mp-sheet",'url("'+BASE+id+'.png?v=2")');const shadow=elt("span","mp-shadow"),sprite=elt("span","mp-sprite"),b=elt("span","mp-bubble");b.hidden=true;b.setAttribute("aria-hidden","true");const chair=elt("span","mp-chair"),seatLegs=elt("span","mp-seat-legs"),held=elt("span","mp-held-paper"),light=elt("span","mp-lantern");
@@ -79,11 +143,11 @@ function spawnFood(id,point){
  el.addEventListener("click",e=>{if(e.detail===0)feed(pets.get(id),f)});return f;
 }
 function foodDraw(f){f.el.style.setProperty("--mp-x",Math.round(f.x)+"px");f.el.style.setProperty("--mp-y",Math.round(f.y)+"px")}
-function feed(p,f){if(!p||p.action||!f||p.id!==f.id||!foods.has(f.id)||(p.state==="lift"||p.state==="drop"))return false;f.el.remove();foods.delete(f.id);p.lastAction=performance.now();p.foodDue=p.lastAction+config.food*1000;p.next=p.lastAction+4000;p.dir=0;setState(p,"eat",2800);speak(p,TYPES[p.id].eat,2600);return true}
-function begin(e,item,isFood){if(e.button!==0||drag||paperDrag||searchGrab)return;seenAt=performance.now();e.preventDefault();e.stopPropagation();const old={x:item.x,y:item.y};drag={item,isFood,id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:old.x,oy:old.y,moved:false};try{item.el.setPointerCapture(e.pointerId)}catch{}
+function feed(p,f){if(!p||p.action||p.hop||!f||p.id!==f.id||!foods.has(f.id)||(p.state==="lift"||p.state==="drop"))return false;f.el.remove();foods.delete(f.id);p.lastAction=performance.now();p.foodDue=p.lastAction+config.food*1000;p.next=p.lastAction+4000;p.dir=0;setState(p,"eat",2800);speak(p,TYPES[p.id].eat,2600);return true}
+function begin(e,item,isFood){if(e.button!==0||drag||paperDrag||searchGrab)return;seenAt=performance.now();e.preventDefault();e.stopPropagation();const old={x:item.x,y:item.y};drag={item,isFood,id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:old.x,oy:old.y,moved:false,platform:item.platform};try{item.el.setPointerCapture(e.pointerId)}catch{}
 item.el.addEventListener("pointermove",move);item.el.addEventListener("pointerup",end);item.el.addEventListener("pointercancel",cancel);item.el.addEventListener("lostpointercapture",cancel);}
-function move(e){if(!drag||e.pointerId!==drag.id)return;const d=drag,p=d.item,dx=e.clientX-d.sx,dy=e.clientY-d.sy;if(!d.moved&&Math.hypot(dx,dy)<4)return;
-if(!d.moved){d.moved=true;if(d.isFood)p.el.dataset.drag="true";else{cancelPetAction(p);p.light.hidden=true;p.lastAction=performance.now();d.liftedAt=p.lastAction;d.holdSpoken=false;p.summonPending=false;setState(p,"lift");p.dir=0;paintFrame(p,6);speak(p,TYPES[p.id].lift)}}
+function move(e){if(!drag||e.pointerId!==drag.id)return;const d=drag,p=d.item,dx=(e.clientX-d.sx)*(dims().w/(layer.getBoundingClientRect().width||1)),dy=(e.clientY-d.sy)*(dims().h/(layer.getBoundingClientRect().height||1));if(!d.moved&&Math.hypot(dx,dy)<4)return;
+if(!d.moved){d.moved=true;if(d.isFood)p.el.dataset.drag="true";else{cancelPetAction(p);clearSurface(p);p.light.hidden=true;p.lastAction=performance.now();d.liftedAt=p.lastAction;d.holdSpoken=false;p.summonPending=false;p.summonDrop=false;setState(p,"lift");p.dir=0;paintFrame(p,6);speak(p,TYPES[p.id].lift)}}
 const b=d.isFood?{x:dims().w-22,y:dims().h-22}:bounds(p);p.x=clamp(d.ox+dx,0,b.x);p.y=clamp(d.oy+dy,0,b.y);if(d.isFood)foodDraw(p);else draw(p)}
 function finish(e,canceled){if(!drag||e.pointerId!==drag.id)return;const d=drag,p=d.item;drag=null;p.el.removeEventListener("pointermove",move);p.el.removeEventListener("pointerup",end);p.el.removeEventListener("pointercancel",cancel);p.el.removeEventListener("lostpointercapture",cancel);try{if(p.el.hasPointerCapture(e.pointerId))p.el.releasePointerCapture(e.pointerId)}catch{}
 if(d.isFood){
@@ -91,7 +155,7 @@ if(d.isFood){
  if(d.moved&&!canceled){
   const x=e.clientX,y=e.clientY;
   const targets=[...pets.values()].filter(t=>{
-   if(t.action||t.state==="lift"||t.state==="drop")return false;
+   if(t.action||t.hop||t.state==="lift"||t.state==="drop")return false;
    const r=t.el.getBoundingClientRect();return x>=r.left-9&&x<=r.right+9&&y>=r.top-10&&y<=r.bottom+10;
   }).sort((a,b)=>{const dist=t=>{const r=t.el.getBoundingClientRect();return Math.hypot(x-(r.left+r.right)/2,y-(r.top+r.bottom)/2)};return dist(a)-dist(b)});
   const target=targets[0];
@@ -103,8 +167,11 @@ if(d.isFood){
  if(d.moved){
   p.x=canceled?d.ox:p.x;p.y=canceled?d.oy:p.y;
   if(!canceled)speak(p,TYPES[p.id].release);
-  if(reduced()||p.y>=floor(p)){p.y=floor(p);setState(p,"land",250);if(!canceled)queueLanding(p)}
-  else{p.silentLand=canceled;setState(p,"drop")}
+  const now=performance.now(),list=surfaces(),restored=canceled&&d.platform?list.find(v=>v.key===d.platform.key):null,near=restored||surfaceAt(p,list,p.y-8,p.y+22);
+  if(restored)p.x+=restored.left-d.platform.left;
+  if(near){landSurface(p,near,now);if(!canceled)queueLanding(p)}
+  else if(reduced()||p.y>=floor(p)){const lower=surfaceAt(p,list,p.y,floor(p));if(lower)landSurface(p,lower,now);else{clearSurface(p);p.y=floor(p);setState(p,"land",250)}if(!canceled)queueLanding(p)}
+  else{p.silentLand=canceled;setState(p,"drop");elevate(p,9000)}
   paintFrame(p,p.state==="drop"?0:16);draw(p);p.next=p.lastAction+2500;
  }else if(!canceled)clickPet(p);
 }
@@ -113,13 +180,23 @@ const end=e=>finish(e,false),cancel=e=>finish(e,true);
 function loop(now){if(!started)return;raf=requestAnimationFrame(loop);const dt=Math.min(60,now-(last||now));last=now;if(document.hidden||!layer.clientWidth||!layer.clientHeight)return;
 const reduce=reduced(),zone=safeZone();
 tickProps(now,dt);maybeRest(now);
+const list=[...pets.values()].some(p=>p.platform||p.hop||p.state==="drop")?surfaces():[];
 for(const p of pets.values()){
  const priorX=p.x;
  if(p.action&&drag?.item!==p){tickPetAction(p,now,dt);paintPet(p,now,reduce);pushScraps(p,priorX);continue}
 
  if(p.bubbleUntil&&now>=p.bubbleUntil){p.bubble.hidden=true;p.bubbleUntil=0;if(p.queuedSpeech){const msg=p.queuedSpeech;p.queuedSpeech=null;speak(p,msg)}}
  if(p.state==="lift"&&drag?.item===p&&drag.moved&&!drag.holdSpoken&&now-drag.liftedAt>=4000){drag.holdSpoken=true;speak(p,TYPES[p.id].hold)}
- if(p.state==="drop"&&drag?.item!==p){p.light.hidden=true;const fy=floor(p);p.y=reduced()?fy:Math.min(fy,p.y+dt*.85);if(p.summonPending&&(p.y>=55||p.y>=fy)){p.summonPending=false;speak(p,TYPES[p.id].summon)}if(p.y>=fy){setState(p,"land",220,now);p.next=now+1800;if(!p.silentLand)queueLanding(p);p.silentLand=false;}paintFrame(p,p.state==="drop"?0:16);draw(p);continue}
+ if(p.state==="drop"&&drag?.item!==p){
+  p.light.hidden=true;const fy=floor(p),next=reduce?fy:Math.min(fy,p.y+dt*.85);
+  const surface=p.summonDrop?null:surfaceAt(p,list,p.y,next);
+  if(surface){landSurface(p,surface,now);if(!p.silentLand)queueLanding(p);p.silentLand=false}
+  else{p.y=next;if(p.summonPending&&(p.y>=55||p.y>=fy)){p.summonPending=false;speak(p,TYPES[p.id].summon)}
+   if(p.y>=fy){p.summonDrop=false;clearSurface(p);setState(p,"land",220,now);p.next=now+1800;if(!p.silentLand)queueLanding(p);p.silentLand=false}}
+  paintFrame(p,p.state==="drop"?0:16);draw(p);continue;
+ }
+ if(drag?.item!==p&&p.hop){tickHop(p,list,now);paintPet(p,now,reduce);continue}
+ if(drag?.item!==p&&p.platform){tickSurface(p,list,now,dt,reduce);paintPet(p,now,reduce);continue}
  if(p.state!=="lift"&&!(drag&&drag.item===p)){
   const maxX=Math.max(0,zone.right-size(p).w);p.x=clamp(p.x,0,maxX);
   const fy=floor(p);p.y=fy;
@@ -132,12 +209,12 @@ for(const p of pets.values()){
  
  paintPet(p,now,reduce);pushScraps(p,priorX);
 }
-if(config.interact&&config.talk&&now>meetingAt&&pets.size>1){meetingAt=now+18000;const ps=[...pets.values()];outer:for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++)if(Math.abs(ps[i].x-ps[j].x)<size(ps[i]).w+10&&ps[i].state==="idle"&&ps[j].state==="idle"&&!ps[i].bubbleUntil&&!ps[j].bubbleUntil){speak(ps[i],TYPES[ps[i].id].click);speak(ps[j],TYPES[ps[j].id].click);break outer}}
+if(config.interact&&config.talk&&now>meetingAt&&pets.size>1){meetingAt=now+18000;const ps=[...pets.values()];outer:for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++)if(Math.abs(ps[i].y-ps[j].y)<12&&Math.abs(ps[i].x-ps[j].x)<size(ps[i]).w+10&&ps[i].state==="idle"&&ps[j].state==="idle"&&!ps[i].bubbleUntil&&!ps[j].bubbleUntil){speak(ps[i],TYPES[ps[i].id].click);speak(ps[j],TYPES[ps[j].id].click);break outer}}
 }
 function apply(raw){config=clean(raw);if(!layer)return;for(const [id,p] of pets)if(!config.enabled.includes(id)){if(drag?.item===p)finish({pointerId:drag.id},true);cancelPetAction(p);p.el.remove();pets.delete(id)}for(const p of pets.values()){p.foodDue=performance.now()+1000;p.next=performance.now()+1200;if(!config.speed&&p.state==="walk")setState(p,"idle");draw(p)}}
 function start(target,settings,isAdmin){if(started)return;work=target;if(!work)return;admin=!!isAdmin;publicConfig=clean(settings);layer=elt("div");layer.id="marine-pet-layer";layer.setAttribute("aria-label","바탕화면 캐릭터");work.append(layer);started=true;seenAt=performance.now();mountProps();apply(publicConfig);raf=requestAnimationFrame(loop);try{if(sessionStorage.getItem("marine-pet-report-pending")==="1"){sessionStorage.removeItem("marine-pet-report-pending");notify("report")}}catch{}}
 function setPublic(v){publicConfig=clean(v);apply(publicConfig)}
-function notify(kind){if(!["report","mission","promotion"].includes(kind))return;for(const p of pets.values()){if(p.action||p.state==="lift"||p.state==="drop"||drag?.item===p)continue;setState(p,"cheer",2200);p.dir=0;speak(p,kind==="report"?TYPES[p.id].report:TYPES[p.id].cheer);p.lastAction=performance.now()}}
+function notify(kind){if(!["report","mission","promotion"].includes(kind))return;for(const p of pets.values()){if(p.action||p.hop||p.state==="lift"||p.state==="drop"||drag?.item===p)continue;setState(p,"cheer",2200);p.dir=0;speak(p,kind==="report"?TYPES[p.id].report:TYPES[p.id].cheer);p.lastAction=performance.now()}}
 window.addEventListener("marine:activity",e=>notify(e.detail?.kind));
 window.addEventListener("pointerdown",()=>{seenAt=performance.now()},{passive:true});
 window.addEventListener("pointermove",()=>{seenAt=performance.now()},{passive:true});
@@ -201,7 +278,7 @@ function spawnPaper(point,air=false){
  nextPaper=now+rnd(45000,80000);return p;
 }
 function paperDraw(p){p.el.style.transform="translate3d("+Math.round(p.x)+"px,"+Math.round(p.y)+"px,0) rotate("+p.rot+"deg)"}
-function eligiblePet(p){return p&&!p.action&&!["lift","drop"].includes(p.state)&&drag?.item!==p}
+function eligiblePet(p){return p&&!p.action&&!p.hop&&!["lift","drop"].includes(p.state)&&drag?.item!==p}
 function hitPet(x,y){
  const top=document.elementsFromPoint?.(x,y).find(e=>!e.closest?.(".mp-paper,.mp-paper-ghost"));if(top?.closest?.(".mw-window"))return null;
  return [...pets.values()].filter(eligiblePet).map(p=>({p,r:p.el.getBoundingClientRect()})).filter(({r})=>x>=r.left-9&&x<=r.right+9&&y>=r.top-9&&y<=r.bottom+9).sort((a,b)=>Math.hypot(x-(a.r.left+a.r.right)/2,y-(a.r.top+a.r.bottom)/2)-Math.hypot(x-(b.r.left+b.r.right)/2,y-(b.r.top+b.r.bottom)/2))[0]?.p;
@@ -224,8 +301,8 @@ function beginPaper(e,p){
 function givePaper(p,paper){
  if(!eligiblePet(p)||shredJob||!papers.has(paper.id))return false;
  paper.el.remove();papers.delete(paper.id);
- const now=performance.now(),profile=MOTION[p.id];p.action={kind:"shred",stage:profile.shredDelay?"prepare":"approach",start:now,inserted:false};shredJob=p;
- p.held.hidden=false;p.lastAction=now;p.bubble.hidden=true;p.bubbleUntil=0;p.queuedSpeech=null;p.dir=profile.shredDelay?0:p.dir;setState(p,profile.shredPose,0,now);return true;
+ const now=performance.now(),profile=MOTION[p.id],above=!!p.platform;clearSurface(p);if(above)elevate(p,9000);p.action={kind:"shred",stage:above?"descend":profile.shredDelay?"prepare":"approach",start:now,inserted:false};shredJob=p;
+ p.held.hidden=false;p.lastAction=now;p.bubble.hidden=true;p.bubbleUntil=0;p.queuedSpeech=null;p.dir=profile.shredDelay?0:p.dir;setState(p,above?"carry":profile.shredPose,0,now);return true;
 }
 function cancelPetAction(p){
  const a=p.action;if(!a)return;
@@ -233,7 +310,7 @@ function cancelPetAction(p){
  p.held.hidden=true;p.chair.hidden=true;p.el.removeAttribute("data-chair");p.action=null;p.next=performance.now()+1600;
 }
 function finishPetAction(p,now){
- if(shredJob===p)shredJob=null;p.action=null;p.held.hidden=true;p.chair.hidden=true;p.el.removeAttribute("data-chair");p.y=floor(p);p.dir=0;setState(p,"idle",0,now);p.next=now+1800;p.lastAction=now;
+ if(shredJob===p)shredJob=null;p.action=null;clearSurface(p);p.held.hidden=true;p.chair.hidden=true;p.el.removeAttribute("data-chair");p.y=floor(p);p.dir=0;setState(p,"idle",0,now);p.next=now+1800;p.lastAction=now;
 }
 function walkTo(p,target,dt){
  const d=target-p.x;if(Math.abs(d)<1.5){p.x=target;return true}
@@ -251,7 +328,9 @@ function startShred(p,now){
 function tickPetAction(p,now,dt){
  const a=p.action;if(!a)return;const {w}=dims(),maxX=Math.max(0,w-size(p).w);
  if(a.kind==="shred"){
-  const m=machineRect(),s=size(p),target=clamp(m.x-s.w+6,0,maxX);p.y=floor(p);
+  const m=machineRect(),s=size(p),target=clamp(m.x-s.w+6,0,maxX);
+  if(a.stage==="descend"){p.y=reduced()?floor(p):Math.min(floor(p),p.y+dt*.85);if(p.y>=floor(p)){clearSurface(p);a.stage=MOTION[p.id].shredDelay?"prepare":"approach";a.start=now;setState(p,MOTION[p.id].shredPose,0,now)}return}
+  p.y=floor(p);
   if(a.stage==="prepare"){if(now-a.start>=MOTION[p.id].shredDelay){a.stage="approach";setState(p,"carry",0,now)}}
   else if(a.stage==="approach"){if(walkTo(p,target,dt)){p.x=target;p.dir=2;setState(p,"jump",0,now);a.stage="jump";a.start=now}}
   else if(a.stage==="jump"){
@@ -286,7 +365,7 @@ function tickPetAction(p,now,dt){
 }
 function maybeRest(now){
  if(now<nextRest||now-seenAt<REST_IDLE||reduced()||!config.speed||shredJob||[...pets.values()].some(p=>p.action))return;
- const p=[...pets.values()].find(p=>eligiblePet(p)&&p.state==="idle");if(!p)return;
+ const p=[...pets.values()].find(p=>eligiblePet(p)&&!p.platform&&p.state==="idle");if(!p)return;
  const {w}=dims(),side=p.x<w/2?-1:1,seat=clamp(side<0?36:w-size(p).w-115,0,w-size(p).w);
  p.action={kind:"rest",stage:"out",side,seat};p.bubble.hidden=true;p.bubbleUntil=0;setState(p,"walk",0,now);nextRest=now+150000;
 }
@@ -299,7 +378,7 @@ function pushWindow(detail){
  if(!detail||!layer)return;const {before,after}=detail;if(!before||!after)return;
  const dx=after.x-before.x;if(Math.abs(dx)<.1)return;
  for(const p of pets.values()){
-  if(!eligiblePet(p))continue;const s=size(p),bottom=p.y+s.h;
+  if(!eligiblePet(p)||p.platform)continue;const s=size(p),bottom=p.y+s.h;
   if(p.y>=after.y+after.height||bottom<=after.y)continue;
   const right=after.x+after.width,oldRight=before.x+before.width,left=after.x,oldLeft=before.x;let target=null;
   if(dx>0&&p.x>=oldRight-5&&p.x<right+5)target=right+2;
@@ -419,7 +498,7 @@ if(!opts.admin){const reset=elt("button",null,"블로그 기본 배치로 복원
 }
 function summon(){
  if(!layer)return false;const id=config.enabled.find(x=>!pets.has(x));if(!id){const last=[...pets.values()].at(-1);if(last)speak(last,"모두 도착했습니다.");else{const msg=elt("div","mp-summon-toast","환경 설정에서 대장님을 선택하세요.");layer.append(msg);setTimeout(()=>msg.remove(),2200)}return false}
- const p=addPet(id),zone=safeZone();p.x=clamp(zone.right*.55+(pets.size-2)*58,0,zone.right-size(p).w);p.y=reduced()?floor(p):-size(p).h;setState(p,reduced()?"land":"drop",reduced()?220:0);paintFrame(p,reduced()?16:0);draw(p);if(reduced()){speak(p,TYPES[id].summon);queueLanding(p)}else p.summonPending=true;return true
+ const p=addPet(id),zone=safeZone();p.x=clamp(zone.right*.55+(pets.size-2)*58,0,zone.right-size(p).w);p.y=reduced()?floor(p):-size(p).h;setState(p,reduced()?"land":"drop",reduced()?220:0);paintFrame(p,reduced()?16:0);draw(p);if(reduced()){speak(p,TYPES[id].summon);queueLanding(p)}else{p.summonPending=true;p.summonDrop=true}return true
 }
 function searchFood(query,root,onPlace){
  const aliases={akainu:["고추","pepper","chili"],kizaru:["바나나","banana"],aokiji:["커피","coffee"]};

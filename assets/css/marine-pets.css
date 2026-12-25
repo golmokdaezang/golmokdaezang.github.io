@@ -1,14 +1,14 @@
-/* MARINE OS mini companions; keep below real application windows. */
-#marine-pet-layer{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3;isolation:isolate}
+/* Ground props stay under windows; elevated pets use their supporting surface depth. */
+#marine-pet-layer{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:auto;isolation:auto}
 #marine-pet-layer .mp-pet,#marine-pet-layer .mp-food{position:absolute;pointer-events:auto;touch-action:none;user-select:none;cursor:grab;appearance:none;background:transparent;border:0;padding:0;margin:0;box-shadow:none;line-height:1;outline-offset:2px}
-#marine-pet-layer .mp-pet{width:var(--mp-w);height:var(--mp-h);left:0;top:0;transform:translate3d(var(--mp-x,0px),var(--mp-y,0px),0);z-index:2}
+#marine-pet-layer .mp-pet{width:var(--mp-w);height:var(--mp-h);left:0;top:0;transform:translate3d(var(--mp-x,0px),var(--mp-y,0px),0);z-index:5}
 #marine-pet-layer .mp-sprite{display:block;width:100%;height:100%;image-rendering:pixelated;background-image:var(--mp-sheet);background-size:calc(var(--mp-w)*18) calc(var(--mp-h)*4);background-position:calc(var(--mp-w)*var(--mp-frame,0)*-1) calc(var(--mp-h)*var(--mp-dir,0)*-1);background-repeat:no-repeat;position:relative;transform:translateY(var(--mp-foot,0px))}
 #marine-pet-layer .mp-shadow{position:absolute;bottom:1px;left:20%;width:60%;height:4px;background:#203d496f;border-radius:50%;z-index:-1}
-#marine-pet-layer .mp-pet[data-state=lift]{cursor:grabbing;z-index:8}
+#marine-pet-layer .mp-pet[data-state=lift]{cursor:grabbing;z-index:10000}
 #marine-pet-layer .mp-pet[data-state=lift] .mp-shadow{opacity:.12;transform:translateY(9px)}
-#marine-pet-layer .mp-food{width:22px;height:22px;left:0;top:0;transform:translate3d(var(--mp-x,0px),var(--mp-y,0px),0);z-index:4}
+#marine-pet-layer .mp-food{width:22px;height:22px;left:0;top:0;transform:translate3d(var(--mp-x,0px),var(--mp-y,0px),0);z-index:7}
 #marine-pet-layer .mp-food img{display:block;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
-#marine-pet-layer .mp-food[data-drag=true]{z-index:10;cursor:grabbing}
+#marine-pet-layer .mp-food[data-drag=true]{z-index:10000;cursor:grabbing}
 #marine-pet-layer .mp-bubble{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);background:#f3efdf;color:#354c50;padding:5px 7px;line-height:1.6;white-space:nowrap;font:11px/1.5 "Galmuri11 Boot",monospace;max-width:min(190px,85vw);width:max-content;white-space:normal;text-align:left;box-shadow:0 -2px #546562,0 2px #546562,2px 0 #546562,-2px 0 #546562,3px 4px #243d4655;pointer-events:none}
 #marine-pet-layer .mp-bubble:after{content:"";position:absolute;top:100%;left:calc(50% - 3px);width:6px;height:5px;background:#f3efdf;border-right:2px solid #546562;border-bottom:2px solid #546562}
 #marine-pet-layer .mp-bubble[hidden]{display:none!important}
@@ -47,8 +47,8 @@
 .mp-food-ghost{position:fixed;z-index:2147483647;width:30px;height:30px;image-rendering:pixelated;transform:translate(-50%,-50%);pointer-events:none}
 
 /* Mini shredder, paper props and companion motion overlays. */
-#marine-pet-layer .mp-paper-floor{position:absolute;left:0;bottom:0;width:100%;height:48px;pointer-events:none;image-rendering:pixelated;z-index:1}
-#marine-pet-layer .mp-shredder{position:absolute;pointer-events:none;z-index:0;image-rendering:pixelated;--machine-edge:#304650;--machine-case:#b0beb4;--machine-head:#d1d8cb}
+#marine-pet-layer .mp-paper-floor{position:absolute;left:0;bottom:0;width:100%;height:48px;pointer-events:none;image-rendering:pixelated;z-index:4}
+#marine-pet-layer .mp-shredder{position:absolute;pointer-events:none;z-index:3;image-rendering:pixelated;--machine-edge:#304650;--machine-case:#b0beb4;--machine-head:#d1d8cb}
 #marine-pet-layer .mp-shredder-cabinet{position:absolute;inset:26% 6% 0;background:var(--machine-case);border:2px solid var(--machine-edge);box-shadow:2px 2px #273d4960}
 #marine-pet-layer .mp-shredder-bin{position:absolute;inset:30% 15% 15%;background:#647a7e;border:2px solid #455e65;box-shadow:inset 0 -3px #8b9f99}
 #marine-pet-layer .mp-shredder-bin:after{content:"";position:absolute;bottom:2px;left:3px;right:3px;height:5px;background:repeating-linear-gradient(90deg,#e1dbc5 0 2px,transparent 2px 4px)}
@@ -60,8 +60,8 @@
 #marine-pet-layer .mp-shredder.is-working .mp-shredder-insert{animation:mp-paper-insert .7s steps(12,end) both}
 #marine-pet-layer .mp-shredder.is-working .mp-shredder-led{background:#b5d7a1;box-shadow:0 0 3px #c9e7ae}
 @keyframes mp-paper-insert{0%{transform:scaleY(1);opacity:1}95%{transform:scaleY(.03);opacity:1}100%{transform:scaleY(0);opacity:0}}
-#marine-pet-layer .mp-paper{position:absolute;left:0;top:0;width:24px;height:24px;display:grid;place-items:center;z-index:5;pointer-events:auto;touch-action:none;cursor:grab;appearance:none;padding:0!important;margin:0;background:transparent!important;border:0!important;box-shadow:none!important;user-select:none}
-#marine-pet-layer .mp-paper[data-drag=true]{z-index:10;cursor:grabbing}
+#marine-pet-layer .mp-paper{position:absolute;left:0;top:0;width:24px;height:24px;display:grid;place-items:center;z-index:8;pointer-events:auto;touch-action:none;cursor:grab;appearance:none;padding:0!important;margin:0;background:transparent!important;border:0!important;box-shadow:none!important;user-select:none}
+#marine-pet-layer .mp-paper[data-drag=true]{z-index:10000;cursor:grabbing}
 .mp-paper-art{width:18px;height:15px;display:block;position:relative;background:#797f72;clip-path:polygon(0 30%,15% 30%,15% 10%,40% 10%,40% 0,75% 0,75% 15%,90% 15%,90% 35%,100% 35%,100% 78%,82% 78%,82% 95%,27% 95%,27% 85%,8% 85%,8% 65%,0 65%);pointer-events:none}
 .mp-paper-art:before{content:"";position:absolute;inset:2px;background:#e4dec8;clip-path:inherit}
 .mp-paper-art:after{content:"";position:absolute;left:30%;top:25%;width:42%;height:42%;border-left:1px solid #a5a28e;border-bottom:1px solid #a5a28e;transform:rotate(-28deg);box-shadow:2px 1px #c5c0ab}
@@ -71,7 +71,7 @@
 .mp-paper-ghost .mp-paper-art{transform:scale(1.45)}
 #marine-pet-layer .mp-held-paper{position:absolute;left:66%;top:40%;width:16px;height:16px;background:#e8e1ce;border:1px solid #969e90;z-index:3;transform:rotate(8deg);pointer-events:none}
 #marine-pet-layer .mp-held-paper:after{content:"";position:absolute;left:3px;right:3px;top:4px;height:1px;background:#9ca495;box-shadow:0 3px #9ca495}
-#marine-pet-layer .mp-pet[data-state=jump]{z-index:4}
+#marine-pet-layer .mp-pet[data-state=jump]{z-index:7}
 #marine-pet-layer .mp-pet[data-state=jump] .mp-held-paper{top:12%;left:75%;transform:rotate(-12deg)}
 #marine-pet-layer .mp-pet[data-state=brace] .mp-sprite{transform:translateY(var(--mp-foot,0px)) skewX(-5deg)}
 #marine-pet-layer .mp-pet[data-state=brace][style*="--mp-dir: 1"] .mp-sprite{transform:translateY(var(--mp-foot,0px)) skewX(5deg)}
@@ -121,3 +121,12 @@
 }
 @keyframes mp-seat-legs-in{0%,35%{opacity:0}100%{opacity:1}}
 @media(prefers-reduced-motion:reduce){#marine-pet-layer .mp-pet[data-state=inspect] .mp-held-paper,#marine-pet-layer [data-chair=seat] .mp-sprite,#marine-pet-layer [data-chair=seat] .mp-seat-legs,#marine-pet-layer [data-chair=placed][data-state=chairStand] .mp-sprite{animation:none}}
+
+/* Only the elevated pet overlays its own surface; windows remain clickable elsewhere. */
+#marine-pet-layer .mp-pet[data-platform]{z-index:var(--mp-platform-z,9)}
+#marine-pet-layer .mp-pet[data-state=lift]{z-index:10000}
+#marine-pet-layer .mp-pet[data-state=edgeSit] .mp-sprite{clip-path:inset(0 0 25% 0);transform:translateY(calc(var(--mp-foot,0px) + 20%))}
+#marine-pet-layer .mp-pet[data-state=edgeSit] .mp-seat-legs{display:block;z-index:2;transform-origin:50% 76%;animation:mp-edge-swing 1.2s steps(4,end) infinite alternate;clip-path:inset(75% 0 0)}
+#marine-pet-layer .mp-pet[data-state=edgeSit] .mp-shadow{opacity:0}
+@keyframes mp-edge-swing{from{transform:translateY(10%) rotate(-7deg)}to{transform:translateY(10%) rotate(7deg)}}
+@media(prefers-reduced-motion:reduce){#marine-pet-layer .mp-pet[data-state=edgeSit] .mp-seat-legs{animation:none;transform:translateY(10%)}}
