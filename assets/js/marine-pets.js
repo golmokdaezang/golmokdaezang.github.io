@@ -77,7 +77,7 @@ function startGrip(p,s,now){
  const [lo,hi]=surfaceRange(p,s);p.x=clamp(p.x,lo,hi);p.y=s.top+2;
  p.hop=null;p.platform=null;p.grip={key:s.key,left:s.left,start:now,stage:"hang"};
  p.dir=3;elevate(p,s.z);setState(p,"hang",0,now);sound("grip");
- if(p.id==="kizaru")speak(p,"오오~ 위험하군~");
+ speak(p,{akainu:"흥.",kizaru:"오오~ 위험하군~",aokiji:"이런."}[p.id]);
 }
 function tickGrip(p,list,now){
  const a=p.grip,s=list.find(t=>t.key===a.key);
@@ -91,7 +91,7 @@ function tickGrip(p,list,now){
  }else{
   const q=reduced()?1:clamp((now-a.start)/620,0,1);
   p.y=s.top+2-(size(p).h+2)*(q*q*(3-2*q));
-  if(q>=1){landSurface(p,s,now);if(p.id==="akainu")speak(p,"별것 아니군.");if(p.id==="aokiji")speak(p,"힘 빠지네.")}
+  if(q>=1){landSurface(p,s,now);if(p.id==="akainu")speak(p,"별것 아니군.");if(p.id==="aokiji")speak(p,"힘 빠지네.");if(p.id==="kizaru")speak(p,"올라왔네~")}
  }
 }
 function startHop(p,s,now){
@@ -412,18 +412,22 @@ function paintPet(p,now,reduce){
 }
 function pushWindow(detail){
  if(!detail||!layer)return;const {before,after}=detail;if(!before||!after)return;
- const dx=after.x-before.x;if(Math.abs(dx)<.1)return;
+ const dx=after.x-before.x,dy=after.y-before.y;if(Math.abs(dx)+Math.abs(dy)<.1)return;
+ const left=after.x,right=after.x+after.width,oldLeft=before.x,oldRight=before.x+before.width;
  for(const p of pets.values()){
-  if(!eligiblePet(p)||p.platform)continue;const s=size(p),bottom=p.y+s.h;
+  if(!eligiblePet(p)||(p.platform&&p.platform.el===detail.element))continue;
+  const s=size(p),bottom=p.y+s.h;
   if(p.y>=after.y+after.height||bottom<=after.y)continue;
-  const right=after.x+after.width,oldRight=before.x+before.width,left=after.x,oldLeft=before.x;let target=null;
-  if(dx>0&&p.x>=oldRight-5&&p.x<right+5)target=right+2;
-  if(dx<0&&p.x+s.w<=oldLeft+5&&p.x+s.w>left-5)target=left-s.w-2;
-  if(target===null)continue;
-  // When the screen edge leaves no room, move to the other side if available.
-  const maxX=Math.max(0,dims().w-s.w);
-  if(target<0||target>maxX){const opposite=dx>0?left-s.w-2:right+2;if(opposite>=0&&opposite<=maxX)target=opposite}
-  const now=performance.now(),prev=p.x;p.x=clamp(target,0,maxX);p.dir=dx>0?1:2;p.next=now+900;setState(p,"brace",360,now);
+  const intersects=p.x<right+2&&p.x+s.w>left-2;
+  const sweptRight=dx>0&&p.x>=oldRight-5&&p.x<right+5;
+  const sweptLeft=dx<0&&p.x+s.w<=oldLeft+5&&p.x+s.w>left-5;
+  if(!intersects&&!sweptRight&&!sweptLeft)continue;
+  const toLeft=left-s.w-2,toRight=right+2,maxX=Math.max(0,dims().w-s.w);
+  let target=sweptRight?toRight:sweptLeft?toLeft:Math.abs(dx)>Math.abs(dy)&&dx!==0?(dx>0?toRight:toLeft):Math.abs(p.x-toLeft)<Math.abs(p.x-toRight)?toLeft:toRight;
+  if(target<0||target>maxX){const opposite=target===toRight?toLeft:toRight;if(opposite<0||opposite>maxX)continue;target=opposite}
+  const now=performance.now(),prev=p.x;
+  if(p.platform){const range=surfaceRange(p,p.platform);if(target<range[0]||target>range[1]){p.x=clamp(target,0,maxX);fallSurface(p,now);continue}}
+  p.x=clamp(target,0,maxX);p.dir=target>prev?1:2;p.next=now+900;setState(p,"brace",360,now);
   // One line at the beginning of a collision, not once per pointer event.
   if(now-(p.lastBraceMove??-Infinity)>700&&now-(p.lastBraceSpeech??-Infinity)>2500){
    speak(p,MOTION[p.id].brace);p.lastBraceSpeech=now;p.lastAction=now;
@@ -540,7 +544,7 @@ const save=elt("button",null,opts.admin?"캐릭터 기본 설정 저장":"내 �
 if(!opts.admin){const reset=elt("button",null,"블로그 기본 배치로 복원");reset.type="button";reset.onclick=()=>{removeLocal();apply(publicConfig);section.remove();mountSettings(root,opts)};actions.append(reset)}
 }
 function summon(){
- if(!layer)return false;const id=config.enabled.find(x=>!pets.has(x));if(!id){const last=[...pets.values()].at(-1);if(last)speak(last,"모두 도착했습니다.");else{const msg=elt("div","mp-summon-toast","환경 설정에서 대장님을 선택하세요.");layer.append(msg);setTimeout(()=>msg.remove(),2200)}return false}
+ if(!layer)return false;const id=config.enabled.find(x=>!pets.has(x));if(!id){if(!pets.size){const msg=elt("div","mp-summon-toast","환경 설정에서 대장님을 선택하세요.");layer.append(msg);setTimeout(()=>msg.remove(),2200)}return false}
  const p=addPet(id),zone=safeZone();p.x=clamp(zone.right*.55+(pets.size-2)*58,0,zone.right-size(p).w);p.y=reduced()?floor(p):-size(p).h;setState(p,reduced()?"land":"drop",reduced()?220:0);paintFrame(p,reduced()?16:0);draw(p);if(reduced()){speak(p,TYPES[id].summon);queueLanding(p)}else{p.summonPending=true;p.summonDrop=true}return true
 }
 function searchFood(query,root,onPlace){

@@ -12,12 +12,12 @@ function memos(work,notes,admin,edit,save,updateText,saveText){
   box.dataset.memo=n.id;box.dataset.color=n.color;if(n.private){box.dataset.private="true";head.textContent="PRIVATE MEMO"};head.tabIndex=0;head.setAttribute("aria-label","메모 위치 이동");
   if(admin){
    text.value=n.text||"";text.placeholder="메모를 작성하세요.";text.maxLength=1000;text.dataset.memoId=n.id;text.setAttribute("aria-label",n.private?"비공개 메모 내용":"공개 메모 내용");
-   const actions=node("span","mx-memo-actions"),saveBtn=button("저장",()=>flush());saveBtn.disabled=true;saveBtn.title="입력한 메모 저장";const manageBtn=button("편집",edit);manageBtn.title="메모 색상 및 삭제 관리";actions.append(saveBtn,manageBtn);head.append(actions);
+   const actions=node("span","mx-memo-actions"),saveBtn=button("저장",()=>flush());saveBtn.disabled=true;saveBtn.title="입력한 메모 저장";const manageBtn=button("편집",()=>{window.MarineAudio?.play("memoOpen");edit()});manageBtn.title="메모 색상 및 삭제 관리";actions.append(saveBtn,manageBtn);head.append(actions);
    let timer=null,revision=0,saved=0,running=false,composing=false;
    async function flush(){
     clearTimeout(timer);timer=null;if(running||composing||revision===saved)return;
     const version=revision;running=true;saveBtn.textContent="저장 중";saveBtn.disabled=true;box.title="";
-    try{await saveText(n.id);saved=version;saveBtn.textContent="저장됨"}
+    try{await saveText(n.id);window.MarineAudio?.play("memoSave");saved=version;saveBtn.textContent="저장됨"}
     catch(e){saveBtn.textContent="재시도";box.title="메모 저장 실패: "+(e.message||e);saveBtn.title=box.title}
     finally{running=false;if(revision!==saved){saveBtn.disabled=false;if(revision!==version&&!composing){saveBtn.textContent="저장";timer=setTimeout(flush,700)}}else{saveBtn.disabled=true;saveBtn.title="저장 완료"}}
    }
@@ -35,7 +35,7 @@ function memos(work,notes,admin,edit,save,updateText,saveText){
   function place(px,py){const b=max();x=clamp(px,0,b.x);y=clamp(py,0,b.y);box.style.left=x+"px";box.style.top=y+"px"}
   const saved=admin?n:positions[n.id]||positions[n.id.replace(/^public:/,"")]||n;const b=max();place(Number.isFinite(saved.x)?saved.x*b.x:Math.max(0,layer.clientWidth*.40+i*20),Number.isFinite(saved.y)?saved.y*b.y:Math.max(0,layer.clientHeight*.40+i*25));
   head.onpointerdown=e=>{if(e.button!==0||e.target.closest("button"))return;e.preventDefault();drag={id:e.pointerId,x:e.clientX,y:e.clientY,ox:x,oy:y};head.setPointerCapture(e.pointerId);box.style.zIndex=++z};
-  head.onpointermove=e=>{if(drag?.id===e.pointerId)place(drag.ox+e.clientX-drag.x,drag.oy+e.clientY-drag.y)};
+  head.onpointermove=e=>{if(drag?.id!==e.pointerId)return;const rect=()=>({x,y,width:box.offsetWidth,height:box.offsetHeight}),before=rect();place(drag.ox+e.clientX-drag.x,drag.oy+e.clientY-drag.y);if(before.x!==x||before.y!==y){if(!drag.moved){drag.moved=true;window.MarineAudio?.play("windowMove")}window.dispatchEvent(new CustomEvent("marine:window-drag",{detail:{before,after:rect(),element:box}}))}};
   async function persist(sized=false){const b=max(),xx=b.x?x/b.x:0,yy=b.y?y/b.y:0;if(admin){try{await save(n.id,xx,yy,...(sized?[chosenW,chosenH]:[]))}catch(e){box.title=e.message}}else{positions[n.id]={x:xx,y:yy};try{localStorage.setItem(MEMO_KEY,JSON.stringify(positions))}catch{}}}
   head.onpointerup=e=>{if(drag?.id!==e.pointerId)return;drag=null;persist()};
   head.onpointercancel=e=>{if(drag?.id!==e.pointerId)return;place(drag.ox,drag.oy);drag=null};
@@ -50,7 +50,7 @@ function memos(work,notes,admin,edit,save,updateText,saveText){
   if(window.ResizeObserver){const observer=new ResizeObserver(()=>{if(!box.isConnected){observer.disconnect();return}if(!resize)size(chosenW,chosenH);place(x,y)});observer.observe(layer)}
  })
 }
-function announce(root,lines){if(!Array.isArray(lines)||!lines.length)return;const b=node("div","mx-notice"),content=node("div"),head=node("strong",null,"MARINE OS · 본부 통신");content.append(head,node("p",null,lines[Math.floor(Math.random()*lines.length)]));b.append(content,button("×",()=>b.remove()));b.setAttribute("role","status");root.append(b);setTimeout(()=>{b.classList.add("mx-notice-away");setTimeout(()=>b.remove(),300)},4500)}
+function announce(root,lines){if(!Array.isArray(lines)||!lines.length)return;window.MarineAudio?.play("announcement");const b=node("div","mx-notice"),content=node("div"),head=node("strong",null,"MARINE OS · 본부 통신");content.append(head,node("p",null,lines[Math.floor(Math.random()*lines.length)]));b.append(content,button("×",()=>b.remove()));b.setAttribute("role","status");root.append(b);setTimeout(()=>{b.classList.add("mx-notice-away");setTimeout(()=>b.remove(),300)},4500)}
 function photo(file){return new Promise((resolve,reject)=>{if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>8*1024*1024){reject(Error("JPEG, PNG, WEBP 이미지 (8MB 이하)를 선택하세요."));return}const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{try{const scale=Math.min(1,320/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);const ctx=c.getContext("2d");ctx.fillStyle="#e8e7d9";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);const result=c.toDataURL("image/jpeg",.75);if(result.length>145000)throw Error("사진이 너무 큽니다.");resolve(result)}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("이미지를 읽을 수 없습니다."))};img.src=url})}
 const newsFillMaterials=[
  {id:"brief",label:"해상 단신",title:"항구 정기 점검 완료",body:"중앙 항구의 선박 점검이 완료됐다. 주요 항로는 정상 운항 중이다."},
@@ -298,17 +298,18 @@ function terminal(root,keywordDirectory,onEgg,identity){
  const files={[home+"/README.txt"]:"기록국 내부 가상 터미널. archive/를 살펴보세요. 숨김 항목도 확인할 수 있습니다.",[archive+"/.keywords.txt"]:()=>typeof keywordDirectory==="function"?keywordDirectory():"등록된 검색어가 없습니다."};
 
  function line(old,command,result,error=false,table=false){
+  window.MarineAudio?.play(error?"terminalError":"terminalRun");
   const block=node("section","mx-terminal-block"),cmd=node("div","mx-terminal-command");cmd.append(node("span","mx-terminal-prompt","marine@hq:"+old+"$"),node("span","mx-terminal-typed",command));block.append(cmd);
   if(table){const grid=node("div","mx-terminal-help");for(const [k,v] of help){const row=node("div","mx-terminal-help-row");row.append(node("code",null,k),node("span",null,v));grid.append(row)}block.append(grid)}
   else if(result){block.append(node("pre","mx-terminal-response"+(error?" error":""),result))}
   out.append(block);if(out.children.length>150)out.firstElementChild.remove();out.scrollTop=out.scrollHeight;
  }
  out.append(node("p","mx-terminal-welcome","help를 입력해 명령어 목록을 확인하세요."));
- input.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();historyIndex=clamp(historyIndex+(e.key==="ArrowUp"?-1:1),0,history.length);input.value=history[historyIndex]||""}});
+ input.addEventListener("keydown",e=>{if(e.key.length===1||e.key==="Backspace")window.MarineAudio?.play("terminalKey");if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();historyIndex=clamp(historyIndex+(e.key==="ArrowUp"?-1:1),0,history.length);input.value=history[historyIndex]||""}});
  form.onsubmit=async e=>{
   e.preventDefault();if(input.disabled)return;const command=input.value.trim();input.value="";if(!command)return;history.push(command);historyIndex=history.length;
   const old=cwd,[cmd,...args]=command.split(/\s+/);let result="",error=false,table=false;
-  if(command==="clear"){out.replaceChildren();return}
+  if(command==="clear"){window.MarineAudio?.play("terminalRun");out.replaceChildren();return}
   const egg=onEgg?.(command);if(egg)result=egg.text;
   else if(command==="help")result=[...new Set(help.map(([k])=>k.split(" ")[0]))].join("  ");
   else if(cmd==="ls"&&args.every(x=>["-l","-a","-la","-al"].includes(x))){

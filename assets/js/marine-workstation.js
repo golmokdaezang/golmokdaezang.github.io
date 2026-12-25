@@ -364,10 +364,10 @@ function canMove(item,target){
 async function archiveAction(item,action,value=null){
  if(!admin||archiveBusy)return false;if(item.kind==="folder"&&isNewsRoot(item.id)&&["trash","purge","delete","move","rename"].includes(action)){alert("보안기사 편집실은 보호된 폴더입니다.");return false}if(loadError){alert("기록 조회 오류: "+loadError);return false}
  archiveBusy=true;let saved=false;
- try{await authenticate();check(await client.rpc("marine_archive_action",{p_kind:item.kind,p_id:item.id,p_action:action,p_value:value}));saved=true;
+ try{await authenticate();check(await client.rpc("marine_archive_action",{p_kind:item.kind,p_id:item.id,p_action:action,p_value:value}));saved=true;window.MarineAudio?.play(({move:"moveFile",trash:"trash",restore:"restoreFile"})[action]||"save");
   if(sameItem(cutItem,item)&&(action==="move"||action==="trash"))cutItem=null;
   await refreshArchive();return true;
- }catch(e){alert((saved?"저장은 완료되었으나 새로고침 실패: ":"작업 실패: ")+e.message);return saved}
+ }catch(e){window.MarineAudio?.play("error");alert((saved?"저장은 완료되었으나 새로고침 실패: ":"작업 실패: ")+e.message);return saved}
  finally{archiveBusy=false}
 }
 function moveTo(item,target){if(!canMove(item,target)){alert("이 위치로 이동할 수 없습니다.");return}return archiveAction(item,"move",target||null)}
@@ -651,7 +651,7 @@ function openApp(id){
  }else if(id.startsWith("post:")){
   const post=posts.find(p=>String(p.id)===id.slice(5));
   if(!post)return;
-  if(!admin&&!post.is_public)return openAccessWarning(post);
+  if(!admin&&!post.is_public){window.MarineAudio?.play("denied");return openAccessWarning(post)}
   config.title=post.title+" · 기록 열람";config.width=780;config.height=670;config.mount=root=>mountDocument(root,id.slice(5));
  }else if(id==="news-editor"){Object.assign(config,{title:"보안기사 · 지면 편집실",width:920,height:690,mount:mountNewsEditor});
  }else if(id==="news"){config.title="WORLD ECONOMY NEWS";config.width=710;config.height=720;config.mount=mountNews;
@@ -732,7 +732,7 @@ function mountExplorer(root,slug="",all=false){
  const wrap=node("div",null,"ws-file-explorer"),tools=node("div",null,"ws-file-toolbar"),path=node("div",null,"ws-file-path"),files=node("div",null,"ws-file-grid"),foot=node("div",null,"ws-window-foot"),count=node("span");
  let view="icons";
  let selected=null;let parent=slug?books.find(b=>b.slug===slug)?.parent_slug||"":null;
- const up=button("↑",()=>openApp(parent?"book:"+parent:"read"));up.title="상위 폴더";up.disabled=!slug&&!all;
+ const up=button("↑",()=>{window.MarineAudio?.play("folderClose");openApp(parent?"book:"+parent:"read")});up.title="상위 폴더";up.disabled=!slug&&!all;
  const home=button("⌂",()=>openApp("read"));home.title="기록보관소";
  const viewToggle=button("목록",()=>{view=view==="icons"?"list":"icons";viewToggle.textContent=view==="icons"?"목록":"아이콘";files.classList.toggle("list-mode",view==="list")});
  const search=node("input");search.type="search";search.placeholder="현재 폴더 검색";search.setAttribute("aria-label","현재 폴더 검색");
@@ -791,7 +791,7 @@ function mountNewsEditor(root){
  const tools=node("div",null,"ws-news-edit-toolbar"),list=node("div",null,"ws-news-edit-list"),preview=node("div",null,"ws-news-preview"),status=node("p","","ws-status"),box=node("div",null,"ws-news-editor");
  let busy=false,draggedId=null;
  const fillTools=node("div",null,"ws-news-fill-tools");
- const save=button("지면 저장",async()=>{if(busy)return;busy=true;save.disabled=true;const old=settings.newsLayout,oldFill=settings.newsFill,oldPrefs=settings.newsPrefs;settings.newsPrefs=cleanNewsPrefs(prefsDraft);settings.newsFill=cleanNewsFill(fillDraft);settings.newsLayout=cleanNewsLayout(draft).filter(x=>window.MarineExtras.newsLayoutEntries(newsPosts()).some(p=>p.id===x.id));try{status.textContent=await savePublic();const news=MarineWindows.get("news");if(news?.content?.isConnected)mountNews(news.content)}catch(e){settings.newsLayout=old;settings.newsFill=oldFill;settings.newsPrefs=oldPrefs;status.textContent=e.message}finally{busy=false;save.disabled=false}});
+ const save=button("지면 저장",async()=>{if(busy)return;busy=true;save.disabled=true;const old=settings.newsLayout,oldFill=settings.newsFill,oldPrefs=settings.newsPrefs;settings.newsPrefs=cleanNewsPrefs(prefsDraft);settings.newsFill=cleanNewsFill(fillDraft);settings.newsLayout=cleanNewsLayout(draft).filter(x=>window.MarineExtras.newsLayoutEntries(newsPosts()).some(p=>p.id===x.id));try{status.textContent=await savePublic();window.MarineAudio?.play("save");const news=MarineWindows.get("news");if(news?.content?.isConnected)mountNews(news.content)}catch(e){settings.newsLayout=old;settings.newsFill=oldFill;settings.newsPrefs=oldPrefs;status.textContent=e.message}finally{busy=false;save.disabled=false}});
  const modeTools=node("div",null,"ws-news-mode-tools"),modeLabel=node("label"),modeSelect=node("select"),leadLabel=node("label"),leadCheck=node("input");
  for(const [value,label] of [["mixed","종합 신문"],["security","보안기사만 발행"]]){const o=node("option",label);o.value=value;modeSelect.append(o)}
  modeLabel.append(node("span","신문 구성"),modeSelect);leadCheck.type="checkbox";leadLabel.append(leadCheck,node("span","첫 지면 대표 해상 기사 표시"));
@@ -850,11 +850,11 @@ function mountProfile(root,cardOnly=false){
  const emblem=node("span",null,"ws-personnel-emblem");emblemContent(emblem);
  info.append(node("small","NAME"),node("strong",settings.name),node("p",settings.field));if(personnelRank?.rank){info.append(node("small","RANK · "+personnelRank.rank),admin?button(String(personnelRank.merit_points??0)+" / "+String(personnelRank.promotion_threshold??0)+" P",()=>{setDrawer(false);openActivityTab("reward")},"ws-merit-link"):node("small",String(personnelRank.merit_points??0)+" / "+String(personnelRank.promotion_threshold??0)+" P"))}info.append(emblem);body.append(photo,info);card.append(head,body);root.replaceChildren(card);
  if(cardOnly)return card;
- if(admin&&personnelRank?.rank){const state=node("p","","ws-status"),promote=button("진급 심사 신청",async()=>{if(!confirm("기존 공적 점수로 진급 심사를 신청할까요?"))return;promote.disabled=true;try{await authenticate();const res=check(await client.rpc("marine_promote"));if(res?.status!=="success")throw Error(res?.status||"진급 조건을 확인하세요.");const r=await client.from("marine_personnel").select("rank,merit_points,promotion_threshold").eq("user_id",ADMIN_UID).maybeSingle();if(!r.error)personnelRank=r.data;window.MarinePets?.notify("promotion");if(sync){const newId="promotion-"+Date.now();try{await updateMail([...mail,{id:newId,title:"진급 통지서",body:"진급이 완료되었습니다. 현재 계급: "+(personnelRank?.rank||""),sender:"인사과",date:new Date().toISOString(),read:false,star:true,box:"inbox"}])}catch(e){state.textContent="진급 완료 · 우편 저장 실패";return}}refreshDrawer();mountProfile(root)}catch(e){state.textContent=e.message}finally{promote.disabled=false}});root.append(promote,state)}
+ if(admin&&personnelRank?.rank){const state=node("p","","ws-status"),promote=button("진급 심사 신청",async()=>{if(!confirm("기존 공적 점수로 진급 심사를 신청할까요?"))return;promote.disabled=true;try{await authenticate();const res=check(await client.rpc("marine_promote"));if(res?.status!=="success")throw Error(res?.status||"진급 조건을 확인하세요.");window.MarineAudio?.play("promotion");const r=await client.from("marine_personnel").select("rank,merit_points,promotion_threshold").eq("user_id",ADMIN_UID).maybeSingle();if(!r.error)personnelRank=r.data;window.MarinePets?.notify("promotion");if(sync){const newId="promotion-"+Date.now();try{await updateMail([...mail,{id:newId,title:"진급 통지서",body:"진급이 완료되었습니다. 현재 계급: "+(personnelRank?.rank||""),sender:"인사과",date:new Date().toISOString(),read:false,star:true,box:"inbox"}])}catch(e){state.textContent="진급 완료 · 우편 저장 실패";return}}refreshDrawer();mountProfile(root)}catch(e){state.textContent=e.message}finally{promote.disabled=false}});root.append(promote,state)}
  if(admin){const edit=button("수정",()=>{const form=node("div",null,"ws-form"),name=field(form,"이름",settings.name),job=field(form,"소속 / 분야",settings.field),status=node("p","","ws-status"),file=node("input");file.type="file";file.accept="image/jpeg,image/png,image/webp";let photoValue=settings.photo;file.onchange=async()=>{try{photoValue=await window.MarineExtras.photo(file.files[0]);status.textContent="사진 준비 완료 · 저장 시 공개됩니다."}catch(e){status.textContent=e.message}};form.append(node("p","사진은 공개 프로필에 표시됩니다. 개인 정보가 없는 이미지를 권장합니다.","ws-status"),file,button("사진 제거",()=>{photoValue="";file.value="";status.textContent="저장 시 사진 제거"}));form.append(button("저장",async()=>{const prev=settings;settings=cleanSettings({...settings,name:name.value.trim()||"이아현",field:job.value.trim()||"복수전공중",photo:photoValue,cardVersion:2});try{const msg=await savePublic();refreshDrawer();mountProfile(root);root.append(node("p",msg,"ws-status"))}catch(e){settings=prev;status.textContent=e.message}}),button("취소",()=>mountProfile(root)));root.replaceChildren(form,status)},"ws-id-edit");root.append(edit)}
 }
 function setDrawer(open){
- drawerOpen=!!open;if(!drawer)return;
+ if(!!open!==drawerOpen)window.MarineAudio?.play("cardPull");drawerOpen=!!open;if(!drawer)return;
  drawer.style.removeProperty("--slide");drawer.classList.toggle("is-open",drawerOpen);
  const handle=drawer.querySelector(".ws-drawer-handle");handle?.setAttribute("aria-expanded",String(drawerOpen));handle?.setAttribute("aria-label",drawerOpen?"인사기록 카드 넣기":"인사기록 카드 꺼내기");
  const controls=drawer.querySelector(".ws-drawer-controls");if(controls)controls.inert=!drawerOpen;
@@ -1037,7 +1037,7 @@ async function checkScheduleMails(){
 function mountCalendar(root,compact=false){
  let year=calendarDate.getFullYear(),month=calendarDate.getMonth(),chosen=new Date().getDate();
  const header=node("div",null,"ws-cal-head"),label=node("strong"),grid=node("div",null,"ws-calendar ws-calendar-grid"),detail=node("div",null,"ws-calendar-detail");
- const key=calendarKey,move=delta=>{const d=new Date(year,month+delta,1);year=d.getFullYear();month=d.getMonth();chosen=1;render()};
+ const key=calendarKey,move=delta=>{window.MarineAudio?.play("calendarMonth");const d=new Date(year,month+delta,1);year=d.getFullYear();month=d.getMonth();chosen=1;render()};
  const prev=button("◀",()=>move(-1),"ws-calendar-arrow"),next=button("▶",()=>move(1),"ws-calendar-arrow");prev.setAttribute("aria-label","이전 달");next.setAttribute("aria-label","다음 달");header.append(prev,label,next);
  root.replaceChildren(header,grid,detail);
  const datePosts=d=>posts.filter(p=>{const t=new Date(p.created_at);return t.getFullYear()===year&&t.getMonth()===month&&t.getDate()===d});
@@ -1049,6 +1049,7 @@ function mountCalendar(root,compact=false){
   if(!admin)throw Error("관리자 전용 기능입니다.");
   if(scope==="private"){if(!sync)throw Error("비공개 저장 연결이 필요합니다.");const old=privateData.events;privateData={...privateData,events:cleanEvents(list)};try{await savePrivate()}catch(e){privateData={...privateData,events:old};throw e}}
   else{const old=settings.events;settings.events=cleanEvents(list);try{await savePublic()}catch(e){settings.events=old;throw e}}
+  window.MarineAudio?.play("calendarEvent");
  }
  function openEvent(existing=null){
   const box=node("div",null,"ws-form ws-event-form"),heading=node("strong",existing?"일정 수정":"새 일정"),title=field(box,"일정 제목",existing?.title||""),start=field(box,"시작일",existing?.date||key(year,month,chosen)),end=field(box,"종료일",existing?.end||key(year,month,chosen)),category=node("select"),scope=node("select"),note=field(box,"메모",existing?.note||"",true),status=node("p","","ws-status");
@@ -1069,7 +1070,7 @@ function mountCalendar(root,compact=false){
   const start=new Date(year,month,1).getDay(),end=new Date(year,month+1,0).getDate(),now=new Date();
   for(let i=0;i<start;i++)grid.append(node("span",null,"ws-day empty"));
   for(let d=1;d<=end;d++){
-   const n=datePosts(d).length,events=dateEvents(d),missions=dateMissions(d),leaves=dateLeaves(d),el=button("",()=>{chosen=d;render()},"ws-day");
+   const n=datePosts(d).length,events=dateEvents(d),missions=dateMissions(d),leaves=dateLeaves(d),el=button("",()=>{window.MarineAudio?.play("calendarDate");chosen=d;render()},"ws-day");
    el.append(node("span",String(d),"ws-day-number"));
    const marks=node("span",null,"ws-calendar-marks");
    for(const e of events.slice(0,compact?2:3)){const mark=node("span",compact?"":(e.important?"★ ":"")+e.title,"ws-calendar-event");mark.style.background=eventColors[e.important?"important":e.kind];mark.title=e.title;mark.classList.toggle("single-day",e.date===e.end);mark.classList.toggle("range-start",e.date!==e.end&&e.date===key(year,month,d));mark.classList.toggle("range-end",e.date!==e.end&&e.end===key(year,month,d));marks.append(mark)}
@@ -1100,11 +1101,11 @@ function mountNotes(root){
  if(!admin){for(const n of settings.notes)if(n.text)root.append(node("div",n.text,"ws-sticky"));return}
  const form=node("div",null,"ws-form");root.append(form);let busy=false;
  async function saveScope(personal){return personal?savePrivate():savePublic()}
- async function remove(personal,n){if(busy)return;busy=true;const arr=personal?privateNotes:settings.notes,index=arr.indexOf(n);if(index<0){busy=false;return}arr.splice(index,1);renderDesktopMemos();render();try{status.textContent=await saveScope(personal)}catch(e){arr.splice(index,0,n);renderDesktopMemos();render();status.textContent="삭제 실패: "+e.message}finally{busy=false}}
+ async function remove(personal,n){if(busy)return;busy=true;const arr=personal?privateNotes:settings.notes,index=arr.indexOf(n);if(index<0){busy=false;return}arr.splice(index,1);renderDesktopMemos();render();try{status.textContent=await saveScope(personal);window.MarineAudio?.play("memoDelete")}catch(e){arr.splice(index,0,n);renderDesktopMemos();render();status.textContent="삭제 실패: "+e.message}finally{busy=false}}
  function section(personal){
   const arr=personal?privateNotes:settings.notes,group=node("section",null,"ws-form");group.append(node("h3",personal?"관리자 전용 메모":"공개 메모"));
   arr.forEach((n,i)=>{const box=node("div",null,"ws-form"),input=field(box,(personal?"비공개":"공개")+" 메모 "+(i+1),n.text,true),colors=node("select");input.maxLength=1000;input.dataset.memoId=(personal?"private:":"public:")+n.id;input.oninput=()=>{n.text=input.value;const desktopInput=Array.from(document.querySelectorAll("#marine-memo-layer textarea")).find(x=>x.dataset.memoId===input.dataset.memoId);if(desktopInput&&desktopInput!==document.activeElement)desktopInput.value=n.text};for(const [id,label] of [["cream","아이보리"],["blue","블루"],["green","그린"]]){const op=node("option",label);op.value=id;colors.append(op)}colors.value=n.color;colors.onchange=()=>n.color=colors.value;box.append(colors,button("메모 삭제",()=>remove(personal,n)));group.append(box)});
-  group.append(button(personal?"비공개 메모 추가":"공개 메모 추가",()=>{if(busy||arr.length>=12)return;arr.push({id:(personal?"private-":"memo-")+(crypto.randomUUID?.()||Date.now()),text:"",color:personal?"blue":"cream"});render()}),button(personal?"비공개 메모 저장":"공개 메모 저장",async()=>{if(busy)return;busy=true;try{status.textContent=await saveScope(personal);renderDesktopMemos()}catch(e){status.textContent=e.message}finally{busy=false}}));
+  group.append(button(personal?"비공개 메모 추가":"공개 메모 추가",()=>{if(busy||arr.length>=12)return;arr.push({id:(personal?"private-":"memo-")+(crypto.randomUUID?.()||Date.now()),text:"",color:personal?"blue":"cream"});render()}),button(personal?"비공개 메모 저장":"공개 메모 저장",async()=>{if(busy)return;busy=true;try{status.textContent=await saveScope(personal);window.MarineAudio?.play("memoSave");renderDesktopMemos()}catch(e){status.textContent=e.message}finally{busy=false}}));
   return group;
  }
  function render(){form.replaceChildren(section(false));if(sync)form.append(section(true))}
@@ -1149,7 +1150,7 @@ function mountInternet(root){
   for(const p of posts.filter(p=>p.is_public===true&&(p.title.toLowerCase().includes(query)||postCategory(p).toLowerCase().includes(query))))result(p.title,[postCategory(p),dateLabel(p.created_at)].join(" · "),()=>openApp("post:"+p.id));
   if(!results.children.length)results.append(node("p","등록된 검색 결과가 없습니다.","ws-status"));
  }
- bar.onsubmit=e=>{e.preventDefault();const query=input.value;render(query,true);internetPeek(root,query)};render("",true);
+ bar.onsubmit=e=>{e.preventDefault();const query=input.value;if(query.trim())window.MarineAudio?.play("search");render(query,true);internetPeek(root,query)};render("",true);
 }
 const eggFiles=[
  ["퇴근신청서.txt","퇴근 신청서를 발견했습니다. 인터넷에서 ‘퇴근’을 검색해 보세요."]
@@ -1237,7 +1238,7 @@ function mountSettings(root){
  const desktopPanel=panel("바탕화면"),petsPanel=panel("캐릭터"),memoPanel=panel("메모장");memoPanel.append(button("메모장 열기",()=>openApp("notes")));
  if(window.MarinePets)window.MarinePets.mountSettings(petsPanel,{admin,value:settings.pets,save:async val=>{const prev=settings.pets;settings.pets=val;try{return await savePublic()}catch(e){settings.pets=prev;throw e}}});
  if(!admin){root.append(button("관리자 로그인",()=>location.href="/login/"));return}
- const soundPanel=panel("효과음");window.MarineAudio?.mount(soundPanel);
+ const soundPanel=panel("소리");window.MarineAudio?.mount(soundPanel);
  const personnelPanel=panel("인사기록"),internetPanel=panel("인터넷"),newsPanel=panel("신문"),announcePanel=panel("알림"),folderPanel=panel("폴더");
  const form=node("div",null,"ws-form"),name=field(form,"직원증 이름",settings.name),job=field(form,"직원증 분야",settings.field),hist=field(form,"공개 이력 (한 줄에 제목 | 설명)",settings.history.map(x=>x.title+" | "+x.text).join("\n"),true),secret=field(form,"사용자 지정 비밀 검색어 (한 줄에 검색어 | 제목 | 내용)",settings.secrets.map(x=>x.key+" | "+x.title+" | "+x.text).join("\n"),true);
  const newsLabel=node("label","보안 뉴스 폴더"),news=node("select"),auto=node("option","보안뉴스 폴더 전체");auto.value="";news.append(auto);for(const b of securityNewsBooks()){const o=node("option",b.name);o.value=b.slug;news.append(o)}news.value=securityNewsBooks().some(b=>b.slug===settings.newsFolder)?settings.newsFolder:"";newsLabel.append(news);form.append(newsLabel);
@@ -1260,9 +1261,9 @@ function mountSettings(root){
  internetPanel.append(hist.parentElement,secret.parentElement);
  newsPanel.append(newsLabel,showNews.parentElement);announcePanel.append(notices.parentElement);
  for(const p of [personnelPanel,internetPanel,newsPanel,announcePanel])p.className="ws-form";
- form.append(button("설정 저장",async()=>{settings.name=name.value.trim()||"이아현";settings.field=job.value.trim()||"복수전공중";settings.history=hist.value.split("\n").map(l=>{const [title,...text]=l.split("|");return{title:title.trim(),text:text.join("|").trim()}}).filter(x=>x.title);settings.secrets=secret.value.split("\n").map(l=>{const [key,title,...text]=l.split("|");return{key:key.trim(),title:(title||"").trim(),text:text.join("|").trim()}}).filter(x=>x.key&&x.title);settings.newsFolder=news.value;settings.showNews=showNews.checked;settings.showEmblem=markSelect.value==="on";settings.emblemImage=pendingEmblem;settings.emblemStyle=pendingStyle;settings.announcements=notices.value.split("\n").map(x=>x.trim()).filter(Boolean);settings.showCalendar=true;settings=cleanSettings(settings);try{status.textContent=await savePublic();widgets();refreshDrawer()}catch(e){status.textContent=e.message}}));
+ form.append(button("설정 저장",async()=>{settings.name=name.value.trim()||"이아현";settings.field=job.value.trim()||"복수전공중";settings.history=hist.value.split("\n").map(l=>{const [title,...text]=l.split("|");return{title:title.trim(),text:text.join("|").trim()}}).filter(x=>x.title);settings.secrets=secret.value.split("\n").map(l=>{const [key,title,...text]=l.split("|");return{key:key.trim(),title:(title||"").trim(),text:text.join("|").trim()}}).filter(x=>x.key&&x.title);settings.newsFolder=news.value;settings.showNews=showNews.checked;settings.showEmblem=markSelect.value==="on";settings.emblemImage=pendingEmblem;settings.emblemStyle=pendingStyle;settings.announcements=notices.value.split("\n").map(x=>x.trim()).filter(Boolean);settings.showCalendar=true;settings=cleanSettings(settings);try{status.textContent=await savePublic();window.MarineAudio?.play("save");widgets();refreshDrawer()}catch(e){status.textContent=e.message}}));
  const folderForm=node("div",null,"ws-form"),select=node("select");for(const b of books){const op=node("option",b.name);op.value=b.slug;select.append(op)}folderForm.append(node("h3","폴더 관리"),select);const sub=node("div");folderForm.append(sub);
- function folderFields(){sub.replaceChildren();const b=books.find(x=>x.slug===select.value);if(!b)return;const rename=field(sub,"폴더 이름",b.name),parent=parentSelect(sub,b.parent_slug||"",b.slug);if(isNewsRoot(b.slug)){rename.disabled=true;parent.disabled=true;sub.append(node("p","보안기사 편집실의 이름 및 위치는 보호됩니다.","ws-status"))}const short=node("input");short.type="checkbox";short.checked=!isNewsRoot(b.slug)&&settings.shortcuts.includes(b.slug);short.disabled=isNewsRoot(b.slug);const shortcutLabel=node("label",isNewsRoot(b.slug)?"보안기사 폴더는 기록보관소에서만 표시":"하위 폴더도 바탕화면에 표시");shortcutLabel.append(short);sub.append(shortcutLabel);sub.append(button("폴더 설정 저장",async()=>{try{await authenticate();if(!rename.value.trim())throw Error("이름을 입력하세요.");if(!isNewsRoot(b.slug))check(await client.from("books").update({name:rename.value.trim(),parent_slug:parent.value||null}).eq("slug",b.slug).is("archive_deleted_at",null).select("slug").single());settings.shortcuts=settings.shortcuts.filter(x=>x!==b.slug);if(short.checked)settings.shortcuts.push(b.slug);status.textContent=await savePublic();await refreshArchive();select.selectedOptions[0].textContent=rename.value.trim()}catch(e){status.textContent=e.message}}))}
+ function folderFields(){sub.replaceChildren();const b=books.find(x=>x.slug===select.value);if(!b)return;const rename=field(sub,"폴더 이름",b.name),parent=parentSelect(sub,b.parent_slug||"",b.slug);if(isNewsRoot(b.slug)){rename.disabled=true;parent.disabled=true;sub.append(node("p","보안기사 편집실의 이름 및 위치는 보호됩니다.","ws-status"))}const short=node("input");short.type="checkbox";short.checked=!isNewsRoot(b.slug)&&settings.shortcuts.includes(b.slug);short.disabled=isNewsRoot(b.slug);const shortcutLabel=node("label",isNewsRoot(b.slug)?"보안기사 폴더는 기록보관소에서만 표시":"하위 폴더도 바탕화면에 표시");shortcutLabel.append(short);sub.append(shortcutLabel);sub.append(button("폴더 설정 저장",async()=>{try{await authenticate();if(!rename.value.trim())throw Error("이름을 입력하세요.");if(!isNewsRoot(b.slug))check(await client.from("books").update({name:rename.value.trim(),parent_slug:parent.value||null}).eq("slug",b.slug).is("archive_deleted_at",null).select("slug").single());settings.shortcuts=settings.shortcuts.filter(x=>x!==b.slug);if(short.checked)settings.shortcuts.push(b.slug);status.textContent=await savePublic();window.MarineAudio?.play("save");await refreshArchive();select.selectedOptions[0].textContent=rename.value.trim()}catch(e){status.textContent=e.message}}))}
  select.onchange=folderFields;folderFields();folderForm.append(button("새 폴더 만들기",()=>openApp("newfolder")),button("기록물 이동 · 관리",()=>openApp("manage")));folderPanel.append(folderForm);root.append(form);
 }
 window.MarineFolderPath=slug=>admin?folderPath(slug).map(b=>b.name).join(" / "):"";
@@ -1285,17 +1286,19 @@ async function init(){
   if(!window.supabase)throw Error("Supabase 라이브러리 연결을 확인해 주세요.");
   client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_PUBLISHABLE_KEY);window.MarineClient=client;
   try{await authenticate();admin=true}catch{admin=false}
+  window.MarineAudio?.auth(admin);
   await Promise.all([loadConfig(),loadData().catch(()=>{})]);loadDischarge();
   if(admin){try{const r=await client.from("marine_personnel").select("rank,merit_points,promotion_threshold").eq("user_id",ADMIN_UID).maybeSingle();if(!r.error)personnelRank=r.data}catch{}}
   $("commanderTop").textContent=admin?"관리자 모드":"공개 열람";$("loginButton").hidden=admin;$("exit").hidden=!admin;
   $("desktop").hidden=false;MarineWindows.init({desktop:$("work"),taskbar:$("tasks")});initTaskbar();
   window.MarineMissions?.start($("work"),{admin,get:()=>settings.missions,save:async next=>{const prev=settings.missions;settings.missions=next;try{return await savePublic()}catch(e){settings.missions=prev;throw e}}});
   renderIcons();widgets();buildMenu();ready=true;refreshDrawer();mountSummonHatch();processDischarges();setInterval(processDischarges,1000);try{nightMode(sessionStorage.getItem("marine-night-mode")==="dark")}catch{nightMode(false)}
-  client.auth.onAuthStateChange((_event,session)=>{if(ready&&((admin&&session?.user?.id!==ADMIN_UID)||(!admin&&session?.user?.id===ADMIN_UID))){ready=false;$("desktop").hidden=true;location.reload()}});
+  client.auth.onAuthStateChange((_event,session)=>{if(ready&&((admin&&session?.user?.id!==ADMIN_UID)||(!admin&&session?.user?.id===ADMIN_UID))){try{sessionStorage.setItem("marine-auth-sound",admin?"logout":"login")}catch{}ready=false;$("desktop").hidden=true;location.reload()}});
   if(window.MarineBoot)await window.MarineBoot.finish();else $("boot-screen").hidden=true;
+  window.MarineAudio?.play("bootReady");
   window.MarineExtras?.announce($("desktop"),settings.announcements||["오늘도 정상적으로 출근하셨습니다."]);pendingRewards();checkScheduleMails();if(admin)showAttendance();
   try{window.MarinePets?.start($("work"),settings.pets,admin)}catch(e){console.warn("캐릭터 모듈 시작 실패",e)}
- }catch(e){$("desktop").hidden=true;$("boot-status").textContent="시스템을 시작하지 못했습니다. "+e.message;$("retry").hidden=false;$("boot-screen").classList.add("boot-error")}
+ }catch(e){window.MarineAudio?.play("error");$("desktop").hidden=true;$("boot-status").textContent="시스템을 시작하지 못했습니다. "+e.message;$("retry").hidden=false;$("boot-screen").classList.add("boot-error")}
 }
 $("restoreDayMode").onclick=()=>nightMode(false);
 $("retry").onclick=()=>location.reload();

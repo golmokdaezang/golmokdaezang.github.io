@@ -568,6 +568,7 @@
             return;
         }
 
+        window.MarineAudio?.play("minimize");
         app.minimized = true;
 
         app.window.hidden = true;
@@ -583,7 +584,7 @@
     // 창 복원
     // =====================================
 
-    function restore(id) {
+    function restore(id,quiet=false) {
 
         const app = windows.get(id);
 
@@ -591,6 +592,7 @@
             return;
         }
 
+        if(app.minimized&&!quiet)window.MarineAudio?.play("restore");
         app.minimized = false;
 
         app.window.hidden = false;
@@ -612,7 +614,8 @@
             return;
         }
 
-        restore(id);
+        restore(id,true);
+        window.MarineAudio?.play(app.maximized?"restore":"maximize");
 
         if (app.maximized) {
 
@@ -838,6 +841,7 @@
                 app.window.classList.add("mw-closing");
                 await new Promise(resolve => setTimeout(resolve, 160));
             }
+            window.MarineAudio?.play(id==="read"||id==="allfiles"||id.startsWith("book:")?"folderClose":"windowClose");
             app.window.remove();
 
             if(app.pinnedTask){
@@ -901,6 +905,7 @@
 
             );
 
+            let moved=false;
             header.onpointermove = move => {
 
                 const before = getRect(app);
@@ -914,7 +919,7 @@
 
                 });
                 const after = getRect(app);
-                if (before.x !== after.x || before.y !== after.y) window.dispatchEvent(new CustomEvent("marine:window-drag", {detail:{before,after}}));
+                if (before.x !== after.x || before.y !== after.y) {if(!moved){moved=true;window.MarineAudio?.play("windowMove")}window.dispatchEvent(new CustomEvent("marine:window-drag", {detail:{before,after,element:app.window}}))}
 
             };
 
@@ -1181,7 +1186,7 @@
 
                 }
 
-                handle.onpointerup = finish;
+                handle.onpointerup = () => {window.MarineAudio?.play("windowResize");finish()};
 
                 handle.onpointercancel = finish;
 
@@ -1458,6 +1463,7 @@
         };
 
 
+        window.MarineAudio?.play(id==="read"||id==="allfiles"||id.startsWith("book:")?"folderOpen":id.startsWith("post:")||id.startsWith("edit:")||id.startsWith("write:")?"documentOpen":id==="calendar"?"calendarOpen":id==="notes"?"memoOpen":id==="access-denied"?"denied":"windowOpen");
         attachDrag(app, header);
 
         attachResize(app);
