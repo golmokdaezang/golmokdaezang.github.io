@@ -771,8 +771,8 @@
 #desktop .ws-attendance-record-mark{color:#a85d4e}
 #desktop[data-ui-mode="dark"] .ws-attendance-record-mark{color:#e0a395}
 
-/* One temporary sprite peeks from the Internet window edge; no pet AI changes. */
-#desktop .ws-search-peek{position:absolute;right:0;top:105px;width:42px;height:52px;overflow:hidden;pointer-events:none;z-index:5}
-#desktop .ws-search-peek-sprite{display:block;width:40px;height:48px;background-size:720px 192px;background-position:0 0;background-repeat:no-repeat;image-rendering:pixelated;animation:ws-search-peek 1.85s cubic-bezier(.2,.7,.3,1) both;filter:drop-shadow(1px 1px 0 #253e4350)}
+/* Crop the existing idle frame to the head; mask the shoulder pixels near the chin. */
+#desktop .ws-search-peek{position:absolute;right:0;top:105px;width:42px;height:29px;overflow:hidden;pointer-events:none;z-index:5}
+#desktop .ws-search-peek-sprite{display:block;width:40px;height:27px;clip-path:polygon(0 0,100% 0,100% 25px,28px 25px,28px 27px,13px 27px,13px 25px,0 25px);background-size:720px 192px;background-position:0 0;background-repeat:no-repeat;image-rendering:pixelated;animation:ws-search-peek 1.85s cubic-bezier(.2,.7,.3,1) both;filter:drop-shadow(1px 1px 0 #253e4350)}
 @keyframes ws-search-peek{0%{transform:translateX(100%)}22%,72%{transform:translateX(12%)}100%{transform:translateX(100%)}}
 @media(prefers-reduced-motion:reduce){#desktop .ws-attendance-sheet{animation:none;transform:translateX(-50%)}#desktop .ws-attendance-sheet.is-leaving{visibility:hidden}#desktop .ws-attendance-slot.is-stamped{animation:none;transform:rotate(-5deg)}#desktop .ws-search-peek-sprite{animation:none;transform:translateX(12%)}}
