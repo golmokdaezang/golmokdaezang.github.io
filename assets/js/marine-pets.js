@@ -217,7 +217,10 @@ function walkTo(p,target,dt){
 function startShred(p,now){
  const m=machineRect();p.action.inserted=true;p.held.hidden=true;shredUntil=now+1250;shredder.classList.remove("is-working");void shredder.offsetWidth;shredder.classList.add("is-working");
  // Small strips emerge just above floor: visual only.
- for(let i=0;i<52;i++)scraps.push({x:m.x+m.w*(.25+Math.random()*.5),y:10+rnd(0,13),v:rnd(-1.1,.65),vy:rnd(0,.35),grounded:false,color:i%4});
+ for(let i=0;i<52;i++)scraps.push({
+  // Front floor outlet: bias the scatter toward the open desktop rather than under the machine.
+  x:m.x+m.w*rnd(.12,.62),y:rnd(9,21),v:rnd(-3.8,.6),vy:rnd(0,.35),grounded:false,color:i%4
+ });
  if(scraps.length>SCRAP_LIMIT)scraps.splice(0,scraps.length-SCRAP_LIMIT);
 }
 function tickPetAction(p,now,dt){
@@ -311,7 +314,7 @@ function tickProps(now,dt){
  if(!ctx||!w)return;
  if(confetti.width!==w){confetti.width=w;confetti.height=48}
  ctx.clearRect(0,0,w,48);
- const count=new Map(),palette=["#ded8c1","#efe9d6","#c7ccb9","#e7e2ce"];
+ const count=new Map(),palette=["#e5dfc7","#f4efdc","#cfd5c4","#ede7d4"];
  for(const s of scraps){
   s.x+=s.v*step;if(s.x<1||s.x>w-2){s.x=clamp(s.x,1,w-2);s.v*=-.25}
   s.v*=Math.pow(.94,step);
@@ -320,7 +323,7 @@ function tickProps(now,dt){
   const level=Math.min(18,Math.floor(n/2)*1.55)+1;
   if(!s.grounded){s.vy+=step*.22;s.y-=s.vy*step;if(s.y<=level){s.y=level;s.grounded=true}}
   else s.y+=(level-s.y)*Math.min(1,.20*step);
-  ctx.fillStyle=palette[s.color];ctx.fillRect(Math.round(s.x),46-Math.round(s.y),3+(s.color%2),2);
+  ctx.fillStyle=palette[s.color];ctx.fillRect(Math.round(s.x),46-Math.round(s.y),4+(s.color%3),s.color===1?3:2);
  }
 }
 function searchPaper(query,root,onPlace){

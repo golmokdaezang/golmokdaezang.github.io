@@ -48,7 +48,7 @@
 
 /* Mini shredder, paper props and companion motion overlays. */
 #marine-pet-layer .mp-paper-floor{position:absolute;left:0;bottom:0;width:100%;height:48px;pointer-events:none;image-rendering:pixelated;z-index:1}
-#marine-pet-layer .mp-shredder{position:absolute;pointer-events:none;z-index:3;image-rendering:pixelated;--machine-edge:#304650;--machine-case:#b0beb4;--machine-head:#d1d8cb}
+#marine-pet-layer .mp-shredder{position:absolute;pointer-events:none;z-index:0;image-rendering:pixelated;--machine-edge:#304650;--machine-case:#b0beb4;--machine-head:#d1d8cb}
 #marine-pet-layer .mp-shredder-cabinet{position:absolute;inset:26% 6% 0;background:var(--machine-case);border:2px solid var(--machine-edge);box-shadow:2px 2px #273d4960}
 #marine-pet-layer .mp-shredder-bin{position:absolute;inset:30% 15% 15%;background:#647a7e;border:2px solid #455e65;box-shadow:inset 0 -3px #8b9f99}
 #marine-pet-layer .mp-shredder-bin:after{content:"";position:absolute;bottom:2px;left:3px;right:3px;height:5px;background:repeating-linear-gradient(90deg,#e1dbc5 0 2px,transparent 2px 4px)}
