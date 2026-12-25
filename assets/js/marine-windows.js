@@ -903,6 +903,7 @@
 
             header.onpointermove = move => {
 
+                const before = getRect(app);
                 geometry(app, {
 
                     ...rect,
@@ -912,6 +913,8 @@
                     y: rect.y + move.clientY - startY
 
                 });
+                const after = getRect(app);
+                if (before.x !== after.x || before.y !== after.y) window.dispatchEvent(new CustomEvent("marine:window-drag", {detail:{before,after}}));
 
             };
 

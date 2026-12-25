@@ -1142,6 +1142,7 @@ function mountInternet(root){
   if(!query)return;
   if(query==="손잡이"){handleSearchResult(results);return}
   const egg=eggAction(query);if(egg){renderEggResult(results,egg);return}
+  if(window.MarinePets?.searchPaper(query,results,()=>MarineWindows.minimize("internet")))return;
   if(window.MarinePets?.searchFood(query,results,()=>MarineWindows.minimize("internet")))return;
   const secret=settings.secrets.find(x=>x.key.trim().toLowerCase()===query);if(secret){const found=node("div",null,"ws-result ws-secret-result");found.append(node("h3",secret.title),node("p",secret.text));results.append(found);return}
   if([settings.name.toLowerCase(),"골목대장"].includes(query)){result(settings.name+" — 인물 정보","바탕화면에서 인사기록카드를 찾아보세요.");result("이력서","공개 이력 및 활동",()=>openApp("resume"));for(const h of settings.history)result(h.title,h.text)}

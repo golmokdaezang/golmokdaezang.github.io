@@ -19,7 +19,12 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(Math.max(a,b),n)), rnd=(a,b)=>a+Math.ra
 const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 let work,layer,config=defaults(),publicConfig=defaults(),admin=false,raf=0,last=0,started=false,drag=null,seenAt=0,meetingAt=0;
 const pets=new Map(),foods=new Map();
-const stateFrames={idle:[0,2,420],walk:[2,4,160],lift:[6,4,110],eat:[10,4,230],sleep:[14,2,650],land:[16,2,100],cheer:[6,4,170]};
+// Fictional desktop props: no archive, filesystem, or database calls.
+let shredder=null,confetti=null,ctx=null,paperDrag=null,searchGrab=null,shredJob=null,shredUntil=0,nextPaper=0,nextRest=0,sweep=null;
+const papers=new Map(),scraps=[];let paperId=0;
+const PAPER_LIMIT=8,SCRAP_LIMIT=1200,REST_IDLE=90000;
+
+const stateFrames={idle:[0,2,420],walk:[2,4,160],lift:[6,4,110],eat:[10,4,230],sleep:[14,2,650],land:[16,2,100],cheer:[6,4,170],carry:[2,4,200],jump:[6,1,150],brace:[6,1,120],chairWalk:[2,4,180],chairSit:[0,1,500]};
 function size(p){return {w:config.size,h:Math.round(config.size*1.2)}}
 function dims(){return {w:layer?.clientWidth||0,h:layer?.clientHeight||0}}
 function bounds(p){let {w,h}=dims(),s=size(p);return {x:Math.max(0,w-s.w),y:Math.max(0,h-s.h)}}
@@ -43,12 +48,14 @@ function queueLanding(p){
 }
 function clickPet(p){
  const now=performance.now(),t=TYPES[p.id];
+ if(p.action){if(p.action.kind==="rest")p.action.wake=true;return}
  p.clickCount=now-(p.lastClick??-Infinity)<1200?(p.clickCount||1)+1:1;
  p.lastClick=now;p.lastAction=now;p.next=now+2500;
  if(p.state!=="drop")setState(p,"idle");
  speak(p,p.clickCount>=3?t.repeat:t.click);
 }
-function addPet(id){const t=TYPES[id],el=elt("button","mp-pet");el.type="button";el.dataset.pet=id;el.setAttribute("aria-label",t.name+" · 클릭하거나 드래그");el.style.setProperty("--mp-sheet",'url("'+BASE+id+'.png?v=2")');const shadow=elt("span","mp-shadow"),sprite=elt("span","mp-sprite"),b=elt("span","mp-bubble");b.hidden=true;b.setAttribute("aria-hidden","true");el.append(shadow,sprite,b);layer.append(el);const zone=safeZone();const p={id,el,sprite,bubble:b,x:clamp(35+ids.indexOf(id)*70,0,zone.right-config.size),y:0,dir:0,state:"idle",start:0,until:0,next:performance.now()+rnd(1500,5000),target:0,lastAction:performance.now(),bubbleUntil:0,foodDue:performance.now()+1000+ids.indexOf(id)*1200};
+function addPet(id){const t=TYPES[id],el=elt("button","mp-pet");el.type="button";el.dataset.pet=id;el.setAttribute("aria-label",t.name+" · 클릭하거나 드래그");el.style.setProperty("--mp-sheet",'url("'+BASE+id+'.png?v=2")');const shadow=elt("span","mp-shadow"),sprite=elt("span","mp-sprite"),b=elt("span","mp-bubble");b.hidden=true;b.setAttribute("aria-hidden","true");const chair=elt("span","mp-chair"),held=elt("span","mp-held-paper"),light=elt("span","mp-lantern");
+ chair.hidden=held.hidden=light.hidden=true;el.append(shadow,chair,sprite,held,light,b);layer.append(el);const zone=safeZone();const p={id,el,sprite,chair,held,light,bubble:b,x:clamp(35+ids.indexOf(id)*70,0,zone.right-config.size),y:0,dir:0,state:"idle",start:0,until:0,next:performance.now()+rnd(1500,5000),target:0,lastAction:performance.now(),bubbleUntil:0,foodDue:performance.now()+1000+ids.indexOf(id)*1200};
 p.y=floor(p);pets.set(id,p);setState(p,"idle");paintFrame(p,0);draw(p);
 el.addEventListener("pointerdown",e=>begin(e,p,false));el.addEventListener("click",e=>{if(e.detail===0){clickPet(p)}});return p}
 function spawnFood(id,point){
@@ -67,11 +74,11 @@ function spawnFood(id,point){
  el.addEventListener("click",e=>{if(e.detail===0)feed(pets.get(id),f)});return f;
 }
 function foodDraw(f){f.el.style.setProperty("--mp-x",Math.round(f.x)+"px");f.el.style.setProperty("--mp-y",Math.round(f.y)+"px")}
-function feed(p,f){if(!p||!f||p.id!==f.id||!foods.has(f.id)||(p.state==="lift"||p.state==="drop"))return false;f.el.remove();foods.delete(f.id);p.lastAction=performance.now();p.foodDue=p.lastAction+config.food*1000;p.next=p.lastAction+4000;p.dir=0;setState(p,"eat",2800);speak(p,TYPES[p.id].eat,2600);return true}
-function begin(e,item,isFood){if(e.button!==0||drag)return;e.preventDefault();e.stopPropagation();const old={x:item.x,y:item.y};drag={item,isFood,id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:old.x,oy:old.y,moved:false};try{item.el.setPointerCapture(e.pointerId)}catch{}
+function feed(p,f){if(!p||p.action||!f||p.id!==f.id||!foods.has(f.id)||(p.state==="lift"||p.state==="drop"))return false;f.el.remove();foods.delete(f.id);p.lastAction=performance.now();p.foodDue=p.lastAction+config.food*1000;p.next=p.lastAction+4000;p.dir=0;setState(p,"eat",2800);speak(p,TYPES[p.id].eat,2600);return true}
+function begin(e,item,isFood){if(e.button!==0||drag||paperDrag||searchGrab)return;seenAt=performance.now();e.preventDefault();e.stopPropagation();const old={x:item.x,y:item.y};drag={item,isFood,id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:old.x,oy:old.y,moved:false};try{item.el.setPointerCapture(e.pointerId)}catch{}
 item.el.addEventListener("pointermove",move);item.el.addEventListener("pointerup",end);item.el.addEventListener("pointercancel",cancel);item.el.addEventListener("lostpointercapture",cancel);}
 function move(e){if(!drag||e.pointerId!==drag.id)return;const d=drag,p=d.item,dx=e.clientX-d.sx,dy=e.clientY-d.sy;if(!d.moved&&Math.hypot(dx,dy)<4)return;
-if(!d.moved){d.moved=true;if(d.isFood)p.el.dataset.drag="true";else{p.lastAction=performance.now();d.liftedAt=p.lastAction;d.holdSpoken=false;p.summonPending=false;setState(p,"lift");p.dir=0;paintFrame(p,6);speak(p,TYPES[p.id].lift)}}
+if(!d.moved){d.moved=true;if(d.isFood)p.el.dataset.drag="true";else{cancelPetAction(p);p.light.hidden=true;p.lastAction=performance.now();d.liftedAt=p.lastAction;d.holdSpoken=false;p.summonPending=false;setState(p,"lift");p.dir=0;paintFrame(p,6);speak(p,TYPES[p.id].lift)}}
 const b=d.isFood?{x:dims().w-22,y:dims().h-22}:bounds(p);p.x=clamp(d.ox+dx,0,b.x);p.y=clamp(d.oy+dy,0,b.y);if(d.isFood)foodDraw(p);else draw(p)}
 function finish(e,canceled){if(!drag||e.pointerId!==drag.id)return;const d=drag,p=d.item;drag=null;p.el.removeEventListener("pointermove",move);p.el.removeEventListener("pointerup",end);p.el.removeEventListener("pointercancel",cancel);p.el.removeEventListener("lostpointercapture",cancel);try{if(p.el.hasPointerCapture(e.pointerId))p.el.releasePointerCapture(e.pointerId)}catch{}
 if(d.isFood){
@@ -79,7 +86,7 @@ if(d.isFood){
  if(d.moved&&!canceled){
   const x=e.clientX,y=e.clientY;
   const targets=[...pets.values()].filter(t=>{
-   if(t.state==="lift"||t.state==="drop")return false;
+   if(t.action||t.state==="lift"||t.state==="drop")return false;
    const r=t.el.getBoundingClientRect();return x>=r.left-9&&x<=r.right+9&&y>=r.top-10&&y<=r.bottom+10;
   }).sort((a,b)=>{const dist=t=>{const r=t.el.getBoundingClientRect();return Math.hypot(x-(r.left+r.right)/2,y-(r.top+r.bottom)/2)};return dist(a)-dist(b)});
   const target=targets[0];
@@ -100,32 +107,230 @@ if(d.isFood){
 const end=e=>finish(e,false),cancel=e=>finish(e,true);
 function loop(now){if(!started)return;raf=requestAnimationFrame(loop);const dt=Math.min(60,now-(last||now));last=now;if(document.hidden||!layer.clientWidth||!layer.clientHeight)return;
 const reduce=reduced(),zone=safeZone();
+tickProps(now,dt);maybeRest(now);
 for(const p of pets.values()){
+ const priorX=p.x;
+ if(p.action&&drag?.item!==p){tickPetAction(p,now,dt);paintPet(p,now,reduce);pushScraps(p,priorX);continue}
+
  if(p.bubbleUntil&&now>=p.bubbleUntil){p.bubble.hidden=true;p.bubbleUntil=0;if(p.queuedSpeech){const msg=p.queuedSpeech;p.queuedSpeech=null;speak(p,msg)}}
  if(p.state==="lift"&&drag?.item===p&&drag.moved&&!drag.holdSpoken&&now-drag.liftedAt>=4000){drag.holdSpoken=true;speak(p,TYPES[p.id].hold)}
- if(p.state==="drop"&&drag?.item!==p){const fy=floor(p);p.y=reduced()?fy:Math.min(fy,p.y+dt*.85);if(p.summonPending&&(p.y>=55||p.y>=fy)){p.summonPending=false;speak(p,TYPES[p.id].summon)}if(p.y>=fy){setState(p,"land",220,now);p.next=now+1800;if(!p.silentLand)queueLanding(p);p.silentLand=false;}paintFrame(p,p.state==="drop"?0:16);draw(p);continue}
+ if(p.state==="drop"&&drag?.item!==p){p.light.hidden=true;const fy=floor(p);p.y=reduced()?fy:Math.min(fy,p.y+dt*.85);if(p.summonPending&&(p.y>=55||p.y>=fy)){p.summonPending=false;speak(p,TYPES[p.id].summon)}if(p.y>=fy){setState(p,"land",220,now);p.next=now+1800;if(!p.silentLand)queueLanding(p);p.silentLand=false;}paintFrame(p,p.state==="drop"?0:16);draw(p);continue}
  if(p.state!=="lift"&&!(drag&&drag.item===p)){
   const maxX=Math.max(0,zone.right-size(p).w);p.x=clamp(p.x,0,maxX);
   const fy=floor(p);p.y=fy;
   if(p.until&&now>=p.until){setState(p,"idle",0,now);p.next=now+rnd(1600,4500)}
   if(p.state==="walk"){p.target=clamp(p.target,0,maxX);const dx=p.target-p.x,dist=Math.abs(dx);const step=Math.min(dist,dt*(config.speed===2?.072:.034));if(dist>0)p.x+=Math.sign(dx)*step;if(dist>3)p.dir=dx<0?1:2;
     if(dist<2){setState(p,"idle",0,now);p.dir=0;p.next=now+rnd(1300,4000)}}
-  else if(p.state==="idle"&&now>=p.next){p.next=now+rnd(2200,6000);if(config.speed&&!reduce&&Math.random()<.8){p.target=clamp(p.x+rnd(-120,120),5,maxX);if(Math.abs(p.target-p.x)>5)setState(p,"walk",0,now)}else if(p.id==="aokiji"&&Math.random()<.35)setState(p,"sleep",5500,now);else p.dir=Math.random()<.18?3:0;}
-  if(config.talk&&now-Math.max(p.lastAction,seenAt)>config.talk*1000&&p.state!=="eat"&&p.state!=="cheer"&&!p.bubbleUntil){p.lastAction=now;speak(p,TYPES[p.id].idle);if(p.id==="aokiji")setState(p,"sleep",8000,now)}
+  else if(p.state==="idle"&&now>=p.next){p.next=now+rnd(2200,6000);if(config.speed&&!reduce&&Math.random()<.8){p.target=clamp(p.x+rnd(-120,120),5,maxX);if(Math.abs(p.target-p.x)>5)setState(p,"walk",0,now)}else p.dir=Math.random()<.18?3:0;}
+  if(config.talk&&now-Math.max(p.lastAction,seenAt)>config.talk*1000&&p.state!=="eat"&&p.state!=="cheer"&&!p.bubbleUntil){p.lastAction=now;speak(p,TYPES[p.id].idle)}
  }
  
- const [first,count,period]=stateFrames[p.state]||stateFrames.idle;const f=reduce?first:first+Math.floor((now-p.start)/period)%count;
- paintFrame(p,f);draw(p);
+ paintPet(p,now,reduce);pushScraps(p,priorX);
 }
 if(config.interact&&config.talk&&now>meetingAt&&pets.size>1){meetingAt=now+18000;const ps=[...pets.values()];outer:for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++)if(Math.abs(ps[i].x-ps[j].x)<size(ps[i]).w+10&&ps[i].state==="idle"&&ps[j].state==="idle"&&!ps[i].bubbleUntil&&!ps[j].bubbleUntil){speak(ps[i],TYPES[ps[i].id].click);speak(ps[j],TYPES[ps[j].id].click);break outer}}
 }
-function apply(raw){config=clean(raw);if(!layer)return;for(const [id,p] of pets)if(!config.enabled.includes(id)){if(drag?.item===p)finish({pointerId:drag.id},true);p.el.remove();pets.delete(id)}for(const p of pets.values()){p.foodDue=performance.now()+1000;p.next=performance.now()+1200;if(!config.speed&&p.state==="walk")setState(p,"idle");draw(p)}}
-function start(target,settings,isAdmin){if(started)return;work=target;if(!work)return;admin=!!isAdmin;publicConfig=clean(settings);layer=elt("div");layer.id="marine-pet-layer";layer.setAttribute("aria-label","바탕화면 캐릭터");work.append(layer);started=true;seenAt=performance.now();apply(publicConfig);raf=requestAnimationFrame(loop);try{if(sessionStorage.getItem("marine-pet-report-pending")==="1"){sessionStorage.removeItem("marine-pet-report-pending");notify("report")}}catch{}}
+function apply(raw){config=clean(raw);if(!layer)return;for(const [id,p] of pets)if(!config.enabled.includes(id)){if(drag?.item===p)finish({pointerId:drag.id},true);cancelPetAction(p);p.el.remove();pets.delete(id)}for(const p of pets.values()){p.foodDue=performance.now()+1000;p.next=performance.now()+1200;if(!config.speed&&p.state==="walk")setState(p,"idle");draw(p)}}
+function start(target,settings,isAdmin){if(started)return;work=target;if(!work)return;admin=!!isAdmin;publicConfig=clean(settings);layer=elt("div");layer.id="marine-pet-layer";layer.setAttribute("aria-label","바탕화면 캐릭터");work.append(layer);started=true;seenAt=performance.now();mountProps();apply(publicConfig);raf=requestAnimationFrame(loop);try{if(sessionStorage.getItem("marine-pet-report-pending")==="1"){sessionStorage.removeItem("marine-pet-report-pending");notify("report")}}catch{}}
 function setPublic(v){publicConfig=clean(v);apply(publicConfig)}
-function notify(kind){if(!["report","mission","promotion"].includes(kind))return;for(const p of pets.values()){if(p.state==="lift"||p.state==="drop"||drag?.item===p)continue;setState(p,"cheer",2200);p.dir=0;speak(p,kind==="report"?TYPES[p.id].report:TYPES[p.id].cheer);p.lastAction=performance.now()}}
+function notify(kind){if(!["report","mission","promotion"].includes(kind))return;for(const p of pets.values()){if(p.action||p.state==="lift"||p.state==="drop"||drag?.item===p)continue;setState(p,"cheer",2200);p.dir=0;speak(p,kind==="report"?TYPES[p.id].report:TYPES[p.id].cheer);p.lastAction=performance.now()}}
 window.addEventListener("marine:activity",e=>notify(e.detail?.kind));
-window.addEventListener("pointerdown",e=>{if(!e.target.closest?.("#marine-pet-layer"))seenAt=performance.now()},{passive:true});
+window.addEventListener("pointerdown",()=>{seenAt=performance.now()},{passive:true});
+window.addEventListener("pointermove",()=>{seenAt=performance.now()},{passive:true});
+
 window.addEventListener("keydown",()=>{seenAt=performance.now()},{passive:true});
+
+function machineRect(){
+ const s=size(),h=s.h+14,w=Math.round(s.w*1.22)+12;
+ return {x:Math.max(0,dims().w-w-28),y:Math.max(0,dims().h-h),w,h};
+}
+function mountProps(){
+ confetti=elt("canvas","mp-paper-floor");confetti.setAttribute("aria-hidden","true");confetti.height=48;ctx=confetti.getContext("2d");layer.prepend(confetti);
+ shredder=elt("div","mp-shredder");shredder.setAttribute("aria-label","미니 파쇄기");shredder.setAttribute("role","img");
+ const cabinet=elt("span","mp-shredder-cabinet"),bin=elt("span","mp-shredder-bin"),head=elt("span","mp-shredder-head"),slot=elt("i","mp-shredder-slot"),light=elt("i","mp-shredder-led"),sheet=elt("i","mp-shredder-insert");
+ head.append(slot,light,sheet);cabinet.append(bin);shredder.append(cabinet,head);layer.append(shredder);
+ nextPaper=performance.now()+rnd(20000,36000);nextRest=performance.now()+REST_IDLE;
+ work.addEventListener("pointerdown",e=>{
+  if(e.button!==0||e.target.closest?.(".mw-window,button,input,textarea,select,.ws-sticky,.ws-drawer,.ws-attendance-sheet"))return;
+  const r=work.getBoundingClientRect();if(e.clientY<r.bottom-30)return;
+  sweep={id:e.pointerId,x:e.clientX-r.left};try{work.setPointerCapture(e.pointerId)}catch{}
+ });
+ work.addEventListener("pointermove",e=>{
+  if(!sweep||e.pointerId!==sweep.id)return;const r=work.getBoundingClientRect(),x=e.clientX-r.left,delta=x-sweep.x;
+  if(e.clientY>=r.bottom-40)for(const p of scraps)if(p.grounded&&Math.abs(p.x-x)<24)p.v=clamp(p.v+delta*.25,-5,5);
+  sweep.x=x;
+ });
+ const stop=e=>{if(sweep?.id===e.pointerId)sweep=null};
+ work.addEventListener("pointerup",stop);work.addEventListener("pointercancel",stop);work.addEventListener("lostpointercapture",stop);
+ window.addEventListener("marine:window-drag",e=>pushWindow(e.detail));
+}
+function paperIcon(){const icon=elt("span","mp-paper-art");icon.setAttribute("aria-hidden","true");return icon}
+function spawnPaper(point,air=false){
+ if(!layer||papers.size>=PAPER_LIMIT)return null;
+ const el=elt("button","mp-paper");el.type="button";el.setAttribute("aria-label","구겨진 종이 · 드래그해서 대장님에게 주기");el.append(paperIcon());layer.append(el);
+ const {w,h}=dims(),left=Math.random()<.5,now=performance.now();
+ const p={id:++paperId,el,x:air?(left?-24:w+4):clamp((point?.x??w*.4)-12,0,w-24),y:air?Math.max(0,h-rnd(95,150)):Math.max(0,h-24),vx:air?(left?1:-1)*rnd(3,5):0,vy:air?-rnd(2,4):0,rot:0,moving:air};
+ papers.set(p.id,p);paperDraw(p);
+ el.addEventListener("pointerdown",e=>beginPaper(e,p));el.addEventListener("click",e=>{if(e.detail===0&&!paperDrag){const target=[...pets.values()].find(eligiblePet);if(target)givePaper(target,p)}});
+ nextPaper=now+rnd(45000,80000);return p;
+}
+function paperDraw(p){p.el.style.transform="translate3d("+Math.round(p.x)+"px,"+Math.round(p.y)+"px,0) rotate("+p.rot+"deg)"}
+function eligiblePet(p){return p&&!p.action&&!["lift","drop"].includes(p.state)&&drag?.item!==p}
+function hitPet(x,y){
+ const top=document.elementsFromPoint?.(x,y).find(e=>!e.closest?.(".mp-paper,.mp-paper-ghost"));if(top?.closest?.(".mw-window"))return null;
+ return [...pets.values()].filter(eligiblePet).map(p=>({p,r:p.el.getBoundingClientRect()})).filter(({r})=>x>=r.left-9&&x<=r.right+9&&y>=r.top-9&&y<=r.bottom+9).sort((a,b)=>Math.hypot(x-(a.r.left+a.r.right)/2,y-(a.r.top+a.r.bottom)/2)-Math.hypot(x-(b.r.left+b.r.right)/2,y-(b.r.top+b.r.bottom)/2))[0]?.p;
+}
+function beginPaper(e,p){
+ if(e.button!==0||paperDrag||drag||searchGrab)return;e.preventDefault();e.stopPropagation();
+ const origin={x:p.x,y:p.y};p.moving=false;p.vx=p.vy=0;paperDrag={p,id:e.pointerId,sx:e.clientX,sy:e.clientY,origin,moved:false};p.el.dataset.drag="true";
+ try{p.el.setPointerCapture(e.pointerId)}catch{}
+ const move=e=>{if(paperDrag?.id!==e.pointerId)return;const d=paperDrag,dx=e.clientX-d.sx,dy=e.clientY-d.sy;if(Math.hypot(dx,dy)>4)d.moved=true;p.x=clamp(origin.x+dx,0,dims().w-24);p.y=clamp(origin.y+dy,0,dims().h-24);p.rot=0;paperDraw(p)};
+ const end=(e,cancel=false)=>{
+  if(paperDrag?.id!==e.pointerId)return;const d=paperDrag;paperDrag=null;
+  p.el.removeEventListener("pointermove",move);p.el.removeEventListener("pointerup",up);p.el.removeEventListener("pointercancel",abort);p.el.removeEventListener("lostpointercapture",abort);delete p.el.dataset.drag;
+  const target=!cancel&&d.moved?hitPet(e.clientX,e.clientY):null;
+  if(target&&givePaper(target,p))return;
+  p.x=cancel?clamp(origin.x,0,dims().w-24):p.x;p.y=cancel?origin.y:p.y;p.moving=true;p.vx=0;p.vy=0;
+ };
+ const up=e=>end(e),abort=e=>end(e,true);
+ p.el.addEventListener("pointermove",move);p.el.addEventListener("pointerup",up);p.el.addEventListener("pointercancel",abort);p.el.addEventListener("lostpointercapture",abort);
+}
+function givePaper(p,paper){
+ if(!eligiblePet(p)||shredJob||!papers.has(paper.id))return false;
+ paper.el.remove();papers.delete(paper.id);
+ const now=performance.now();p.action={kind:"shred",stage:"approach",start:now,inserted:false};shredJob=p;
+ p.held.hidden=false;p.lastAction=now;p.bubble.hidden=true;p.bubbleUntil=0;p.queuedSpeech=null;setState(p,"carry",0,now);return true;
+}
+function cancelPetAction(p){
+ const a=p.action;if(!a)return;
+ if(a.kind==="shred"){if(!a.inserted)spawnPaper({x:p.x+size(p).w/2});if(shredJob===p)shredJob=null}
+ p.held.hidden=true;p.chair.hidden=true;p.el.removeAttribute("data-chair");p.action=null;p.next=performance.now()+1600;
+}
+function finishPetAction(p,now){
+ if(shredJob===p)shredJob=null;p.action=null;p.held.hidden=true;p.chair.hidden=true;p.el.removeAttribute("data-chair");p.y=floor(p);p.dir=0;setState(p,"idle",0,now);p.next=now+1800;p.lastAction=now;
+}
+function walkTo(p,target,dt){
+ const d=target-p.x;if(Math.abs(d)<1.5){p.x=target;return true}
+ p.dir=d<0?1:2;const step=reduced()?Math.abs(d):Math.min(Math.abs(d),Math.max(0,dt)*.075);p.x+=Math.sign(d)*step;return Math.abs(target-p.x)<1.5;
+}
+function startShred(p,now){
+ const m=machineRect();p.action.inserted=true;p.held.hidden=true;shredUntil=now+1250;shredder.classList.remove("is-working");void shredder.offsetWidth;shredder.classList.add("is-working");
+ // Small strips emerge just above floor: visual only.
+ for(let i=0;i<52;i++)scraps.push({x:m.x+m.w*(.25+Math.random()*.5),y:10+rnd(0,13),v:rnd(-1.1,.65),vy:rnd(0,.35),grounded:false,color:i%4});
+ if(scraps.length>SCRAP_LIMIT)scraps.splice(0,scraps.length-SCRAP_LIMIT);
+}
+function tickPetAction(p,now,dt){
+ const a=p.action;if(!a)return;const {w}=dims(),maxX=Math.max(0,w-size(p).w);
+ if(a.kind==="shred"){
+  const m=machineRect(),s=size(p),target=clamp(m.x-s.w+6,0,maxX);p.y=floor(p);
+  if(a.stage==="approach"){if(walkTo(p,target,dt)){p.x=target;p.dir=2;setState(p,"jump",0,now);a.stage="jump";a.start=now}}
+  else if(a.stage==="jump"){
+   p.x=target;p.dir=2;const q=reduced()?1:clamp((now-a.start)/620,0,1);
+   p.y=Math.max(0,floor(p)-Math.sin(Math.PI*q)*Math.max(18,m.h-s.h+20));
+   if(q>=.46&&!a.inserted)startShred(p,now);
+   if(q>=1){a.stage="wait";a.start=now;setState(p,"idle",0,now)}
+  }else if(a.stage==="wait"&&now-a.start>=850){a.stage="return";setState(p,"walk",0,now);a.target=clamp(target-s.w-14,0,maxX)}
+  else if(a.stage==="return"&&walkTo(p,clamp(a.target,0,maxX),dt))finishPetAction(p,now);
+ }else{
+  // Chair is borrowed from just outside the desktop and returned there on activity.
+  const s=size(p),edge=a.side<0?-s.w-10:w+8,seat=clamp(a.seat,0,maxX);
+  p.y=floor(p);const wake=a.wake||now-seenAt<REST_IDLE;
+  if(wake&&a.stage==="out"){p.x=clamp(p.x,0,maxX);finishPetAction(p,now);return}
+  if(wake&&["back","sit"].includes(a.stage)){a.stage="return";p.el.dataset.chair="carry";setState(p,"chairWalk",0,now)}
+  if(a.stage==="out"&&walkTo(p,edge,dt)){a.stage="back";p.chair.hidden=false;p.el.dataset.chair="carry";setState(p,"chairWalk",0,now)}
+  else if(a.stage==="back"&&walkTo(p,seat,dt)){a.stage="sit";p.el.dataset.chair="seat";setState(p,"chairSit",0,now);p.dir=0}
+  else if(a.stage==="sit"){p.x=seat;p.y=floor(p)-5;p.dir=0}
+  else if(a.stage==="return"&&walkTo(p,edge,dt)){p.chair.hidden=true;p.el.removeAttribute("data-chair");a.stage="home";setState(p,"walk",0,now)}
+  else if(a.stage==="home"&&walkTo(p,seat,dt))finishPetAction(p,now);
+ }
+}
+function maybeRest(now){
+ if(now<nextRest||now-seenAt<REST_IDLE||reduced()||!config.speed||shredJob||[...pets.values()].some(p=>p.action))return;
+ const p=[...pets.values()].find(p=>eligiblePet(p)&&p.state==="idle");if(!p)return;
+ const {w}=dims(),side=p.x<w/2?-1:1,seat=clamp(side<0?36:w-size(p).w-115,0,w-size(p).w);
+ p.action={kind:"rest",stage:"out",side,seat};p.bubble.hidden=true;p.bubbleUntil=0;setState(p,"walk",0,now);nextRest=now+150000;
+}
+function paintPet(p,now,reduce){
+ const [first,count,period]=stateFrames[p.state]||stateFrames.idle;paintFrame(p,reduce?first:first+Math.floor((now-p.start)/period)%count);
+ const dark=work?.closest("#desktop")?.dataset.uiMode==="dark";p.light.hidden=!(dark&&p.state==="walk"&&!p.action&&drag?.item!==p);
+ draw(p);
+}
+function pushWindow(detail){
+ if(!detail||!layer)return;const {before,after}=detail;if(!before||!after)return;
+ const dx=after.x-before.x;if(Math.abs(dx)<.1)return;
+ for(const p of pets.values()){
+  if(!eligiblePet(p))continue;const s=size(p),bottom=p.y+s.h;
+  if(p.y>=after.y+after.height||bottom<=after.y)continue;
+  const right=after.x+after.width,oldRight=before.x+before.width,left=after.x,oldLeft=before.x;let target=null;
+  if(dx>0&&p.x>=oldRight-5&&p.x<right+5)target=right+2;
+  if(dx<0&&p.x+s.w<=oldLeft+5&&p.x+s.w>left-5)target=left-s.w-2;
+  if(target===null)continue;
+  // When the screen edge leaves no room, move to the other side if available.
+  const maxX=Math.max(0,dims().w-s.w);
+  if(target<0||target>maxX){const opposite=dx>0?left-s.w-2:right+2;if(opposite>=0&&opposite<=maxX)target=opposite}
+  const prev=p.x;p.x=clamp(target,0,maxX);p.dir=dx>0?1:2;p.next=performance.now()+900;setState(p,"brace",360);paintPet(p,performance.now(),reduced());pushScraps(p,prev);
+ }
+}
+function pushScraps(p,prevX){
+ const d=p.x-prevX;if(!d||p.y<floor(p)-6||p.state==="lift")return;
+ const s=size(p),edge=p.x+(d>0?s.w*.75:s.w*.25),dir=Math.sign(d);
+ for(const strip of scraps)if(strip.grounded&&Math.abs(strip.x-edge)<18)strip.v=clamp(strip.v+dir*Math.min(.22,Math.abs(d)*.21),-2,2);
+}
+function tickProps(now,dt){
+ if(!shredder)return;
+ const m=machineRect(),{w,h}=dims(),step=Math.min(3,dt/16.67);
+ shredder.style.left=m.x+"px";shredder.style.top=m.y+"px";shredder.style.width=m.w+"px";shredder.style.height=m.h+"px";
+ if(shredUntil&&now>=shredUntil){shredder.classList.remove("is-working");shredUntil=0}
+ if(now>=nextPaper&&!papers.size&&!shredJob&&!reduced())spawnPaper(null,true);
+ else if(now>=nextPaper)nextPaper=now+10000;
+ for(const p of papers.values()){
+  if(paperDrag?.p===p)continue;const floorY=Math.max(0,h-24);
+  if(p.moving){
+   p.vy+=step*.28;p.x+=p.vx*step;p.y+=p.vy*step;p.rot+=p.vx*step*2;
+   if(p.y>=floorY){p.y=floorY;p.vy=Math.abs(p.vy)>1.2?-p.vy*.35:0;p.vx*=Math.pow(.8,step);if(Math.abs(p.vx)<.1&&!p.vy){p.moving=false;p.rot=0}}
+   if(p.x>=0&&p.x<=w-24)p.entered=true;
+   if(p.entered&&(p.x<0||p.x>w-24)){p.x=clamp(p.x,0,w-24);p.vx*=-.3}
+  }else{p.x=clamp(p.x,0,w-24);p.y=floorY}
+  paperDraw(p);
+ }
+ if(!ctx||!w)return;
+ if(confetti.width!==w){confetti.width=w;confetti.height=48}
+ ctx.clearRect(0,0,w,48);
+ const count=new Map(),palette=["#ded8c1","#efe9d6","#c7ccb9","#e7e2ce"];
+ for(const s of scraps){
+  s.x+=s.v*step;if(s.x<1||s.x>w-2){s.x=clamp(s.x,1,w-2);s.v*=-.25}
+  s.v*=Math.pow(.94,step);
+  const bin=Math.floor(s.x/4),n=count.get(bin)||0;count.set(bin,n+1);
+  // Occupancy creates low mounds. Grounded strips follow the mound rather than bouncing.
+  const level=Math.min(18,Math.floor(n/2)*1.55)+1;
+  if(!s.grounded){s.vy+=step*.22;s.y-=s.vy*step;if(s.y<=level){s.y=level;s.grounded=true}}
+  else s.y+=(level-s.y)*Math.min(1,.20*step);
+  ctx.fillStyle=palette[s.color];ctx.fillRect(Math.round(s.x),46-Math.round(s.y),3+(s.color%2),2);
+ }
+}
+function searchPaper(query,root,onPlace){
+ if(String(query||"").trim()!=="종이")return false;
+ const list=elt("div","mp-food-results"),card=elt("div","mp-search-food"),handle=elt("button","mp-food-handle mp-search-paper"),info=elt("div"),status=elt("p","mp-search-status");
+ handle.type="button";handle.setAttribute("aria-label","종이 · 드래그 또는 Enter로 꺼내기");handle.append(paperIcon());info.append(elt("strong",null,"구겨진 종이"),elt("p",null,"파쇄용 폐지"));card.append(handle,info);list.append(elt("h3",null,"종이"),card,status);root.append(list);
+ status.setAttribute("role","status");
+ const cleanup=()=>{if(searchGrab?.handle!==handle)return;searchGrab.ghost?.remove();searchGrab=null};
+ handle.addEventListener("pointerdown",e=>{if(e.button!==0||searchGrab||paperDrag||drag)return;e.preventDefault();searchGrab={id:e.pointerId,x:e.clientX,y:e.clientY,handle,ghost:null};try{handle.setPointerCapture(e.pointerId)}catch{}});
+ handle.addEventListener("pointermove",e=>{
+  const d=searchGrab;if(d?.handle!==handle||d.id!==e.pointerId)return;if(!d.ghost&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<5)return;
+  if(!d.ghost){d.ghost=elt("div","mp-paper-ghost");d.ghost.append(paperIcon());document.body.append(d.ghost)}d.ghost.style.left=e.clientX+"px";d.ghost.style.top=e.clientY+"px";
+ });
+ handle.addEventListener("pointerup",e=>{
+  const d=searchGrab;if(d?.handle!==handle||d.id!==e.pointerId)return;const moved=!!d.ghost;cleanup();if(!moved)return;
+  const hit=document.elementFromPoint(e.clientX,e.clientY),r=layer?.getBoundingClientRect();if(!r)return;
+  const bar=!!hit?.closest("#taskbar"),desktop=!!hit?.closest("#work")&&!hit?.closest(".mw-window");
+  if(!bar&&!desktop){status.textContent="바탕화면에 놓아 주세요.";return}
+  const p=spawnPaper({x:e.clientX-r.left});if(!p){status.textContent="바탕화면에 있는 종이를 먼저 사용해 주세요.";return}
+  const target=hitPet(e.clientX,e.clientY);if(target)givePaper(target,p);if(bar)onPlace?.();status.textContent="종이를 꺼냈습니다.";
+ });
+ handle.addEventListener("pointercancel",cleanup);handle.addEventListener("lostpointercapture",cleanup);
+ handle.addEventListener("click",e=>{if(e.detail===0&&!searchGrab&&spawnPaper())onPlace?.()});
+ return true;
+}
+
 function mountSettings(root,opts){if(!opts.admin)return;const section=elt("section","mp-settings"),title=elt("h3",null,"바탕화면 캐릭터"),pick=elt("div","mp-pick-row"),options=elt("div","mp-options"),feedback=elt("p","mp-feedback",opts.admin?"부를 수 있는 대장님을 선택하세요. 공유 설정 연결 시 방문자 기본값으로 저장됩니다.":"이 브라우저에서 부를 수 있는 대장님을 선택하세요."),actions=elt("div","mp-actions");section.append(title,pick,options,actions,feedback);root.append(section);const draft=clean(opts.admin?opts.value:readLocal()||publicConfig);
 for(const id of ids){const l=elt("label","mp-pick"),c=elt("input");c.type="checkbox";c.checked=draft.enabled.includes(id);const portrait=elt("span","mp-portrait");portrait.style.backgroundImage='url("'+BASE+id+'.png?v=2")';l.append(c,portrait,elt("span",null,TYPES[id].name));pick.append(l);c.onchange=()=>{draft.enabled=c.checked?[...draft.enabled,id]:draft.enabled.filter(x=>x!==id)}}
 function option(key,label,values){const l=elt("label",null,label),s=elt("select");for(const [value,text] of values){const op=elt("option",null,text);op.value=String(value);s.append(op)}s.value=String(draft[key]);s.onchange=()=>draft[key]=Number(s.value);l.append(s);options.append(l)}
@@ -171,5 +376,5 @@ function searchFood(query,root,onPlace){
  }
  list.append(status);root.append(list);return true;
 }
-window.MarinePets={clean,start,mountSettings,notify,searchFood,summon};
+window.MarinePets={clean,start,mountSettings,notify,searchFood,searchPaper,summon};
 })();
