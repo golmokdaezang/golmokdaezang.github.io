@@ -24,7 +24,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch{}}
 function disposeProps(){for(const b of [...balls,...men])b.el.remove();balls.length=men.length=0;activeDrag=null}
 function clearSnow(){disposeProps();bank.fill(0);for(const cap of caps.values())cap.el.remove();caps.clear();prints.length=0;collapseEvents.length=0;highSnow=false;seeded=false;accum=0}
 function reset(){flakes.length=splashes.length=prints.length=boats.length=0;clearSnow();surfaces=[];nextCaps=0;petTracks.clear();nextBoat=clock+5000;nextSpeech=0;ctx?.clearRect(0,0,w,h);fx?.clearRect(0,0,w,h)}
-function setMode(mode){if(!MODES.includes(mode))return;if(prefs.mode!==mode){const previous=prefs.mode;prefs.mode=mode;token++;reset();window.MarinePets?.weatherChanged?.(mode,previous)}save();refreshPanel();audio();ensureLoop()}
+function setMode(mode){if(!MODES.includes(mode))return;if(prefs.mode!==mode){const previous=prefs.mode;prefs.mode=mode;token++;reset();window.MarinePets?.weatherChanged?.(mode,previous);window.MarineAudio?.weatherChanged?.(mode)}save();refreshPanel();audio();ensureLoop()}
 function resize(){if(!work)return;const nw=work.clientWidth,nh=work.clientHeight;if(!nw||!nh||nw===w&&nh===h)return;const old=bank,ow=w;w=nw;h=nh;const n=Math.max(1,Math.ceil(w/12));bank=Array.from({length:n},(_,i)=>old.length?old[Math.min(old.length-1,Math.floor(i/n*old.length))]:0);back.width=front.width=w;back.height=front.height=h;back.style.width=front.style.width=w+"px";back.style.height=front.style.height=h+"px";for(const b of [...balls,...men]){if(ow)b.x=b.x/ow*w;b.x=clamp(b.x,b.r,w-b.r);b.y=h-b.r;drawProp(b)}puddles.length=0;for(let x=38;x<w-24;x+=115)puddles.push({x:x+rnd(-18,18),r:rnd(14,30)});nextCaps=0}
 function collectSurfaces(){
  const wr=work.getBoundingClientRect(),sx=w/(wr.width||1),sy=h/(wr.height||1);const current=[];
@@ -48,16 +48,20 @@ function addCap(s){
  if(cap.drawn!==n){cap.drawn=n;cap.el.style.height=n+"px";cap.el.hidden=n<1}
 }
 function cleanFloor(x,r,mode,target=x){
- if(prefs.mode!=="snow"||!bank.length)return;
+ if(prefs.mode!=="snow"||!bank.length)return 0;
  const start=clamp(Math.floor((x-r)/12),0,bank.length-1),end=clamp(Math.floor((x+r)/12),0,bank.length-1);
- let moved=0;for(let i=start;i<=end;i++){let take=mode==="collect"?bank[i]:Math.min(bank[i],1.4);bank[i]-=take;moved+=take}
- if(mode==="sweep"&&moved){const i=clamp(Math.floor(target/12),0,bank.length-1);bank[i]=Math.min(13,bank[i]+moved)}
+ const dest=clamp(Math.floor(target/12),0,bank.length-1);
+ let moved=0;
+ for(let i=start;i<=end;i++){if(mode==="sweep"&&i===dest)continue;const take=bank[i];bank[i]=0;moved+=take}
+ if(mode==="sweep")bank[dest]+=moved;
+ if(mode==="collect")for(let i=prints.length-1;i>=0;i--)if(Math.abs(prints[i].x-x)<r)prints.splice(i,1);
+ return moved;
 }
 function visibleTop(s,x){return !surfaces.some(t=>t!==s&&t.z>s.z&&x>=t.x&&x<=t.right&&t.y<s.y&&t.bottom>s.y-8)}
 function contact(x,oldY,newY){return surfaces.find(s=>x>=s.x&&x<=s.right&&oldY<s.y&&newY>=s.y&&visibleTop(s,x))}
 function splash(x,y,rain=true){if(splashes.length>=100)splashes.shift();splashes.push({x,y,at:clock,rain})}
-function addSnow(x,amount){const i=clamp(Math.floor(x/12),0,bank.length-1);bank[i]=Math.min(13,(bank[i]||0)+amount)}
-function snowAt(x){return bank[clamp(Math.floor(x/12),0,bank.length-1)]||0}
+function addSnow(x,amount){const i=clamp(Math.floor(x/12),0,bank.length-1);bank[i]=Math.max(bank[i]||0,Math.min(13,(bank[i]||0)+amount))}
+function snowAt(x){return Math.min(24,bank[clamp(Math.floor(x/12),0,bank.length-1)]||0)}
 function makeProp(kind,x,r,head=0){const isMan=kind==="man",el=node("button","mw-weather-prop "+(isMan?"mw-weather-man":"mw-weather-ball"));el.type="button";const b={kind,x,r,head,y:h-r,id:++ballSeq,rot:0,el};el.title=isMan?"드래그하여 이동 · 더블클릭하여 무너뜨리기":"바닥에서 굴리면 커져요. 다른 눈덩이 위에 놓아 보세요.";el.setAttribute("aria-label",isMan?"눈사람; 더블클릭 또는 Delete로 무너뜨리기":"눈덩이; 좌우로 굴리고 위로 올려 쌓기");el.addEventListener("pointerdown",e=>grab(e,b));el.addEventListener("dblclick",e=>{if(isMan){e.stopPropagation();collapse(b)}});el.addEventListener("keydown",e=>{if(isMan&&(e.key==="Delete"||e.key==="Backspace")){e.preventDefault();collapse(b)}else if(!isMan&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();roll(b,b.x+(e.key==="ArrowLeft"?-12:12));drawProp(b)}else if(!isMan&&e.key==="Enter"){e.preventDefault();const base=balls.find(o=>o!==b&&o.r>=b.r+1&&o.r>=11);if(base&&b.r>=7)join(b,base)}});(isMan?men:balls).push(b);work.append(el);drawProp(b);return b}
 function drawProp(b){const el=b.el,man=b.kind==="man";el.style.setProperty("--snow-d",2*b.r+"px");el.style.setProperty("--snow-head",2*b.head+"px");el.style.setProperty("--snow-angle",b.rot+"deg");el.style.left=Math.round(b.x)+"px";el.style.top=Math.round(man?h-2*b.r-2*b.head+3:b.y-b.r)+"px";el.style.width=2*b.r+"px";el.style.height=(man?2*b.r+2*b.head-3:2*b.r)+"px";if(man&&!el.firstChild){const body=node("span","mw-man-base"),head=node("span","mw-man-head"),face=node("i","mw-man-face"),nose=node("i","mw-man-nose"),scarf=node("i","mw-man-scarf");head.append(face,nose);el.append(body,head,scarf)}}
 function freeX(x,r=6){const max=Math.max(r,w-r),candidates=[clamp(x,r,max)];for(let k=1;k<22;k++){candidates.push(clamp(x+k*29,r,max),clamp(x-k*29,r,max))}return candidates.find(v=>[...balls,...men].every(b=>Math.abs(v-b.x)>b.r+r+6))??candidates[0]}
@@ -90,7 +94,7 @@ function precip(dt){
   if(f.y>=h-(snow?snowAt(f.x):0)){if(snow)addSnow(f.x,.63);else if(Math.random()<.4)splash(f.x,h-3);flakes.splice(i,1);continue}
   if(snow)rect(ctx,f.x,f.y,f.s,f.s,"#e6efebbb");else{ctx.strokeStyle="#a6c5cf77";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Math.round(f.x),Math.round(f.y));ctx.lineTo(Math.round(f.x+3),Math.round(f.y-11));ctx.stroke()}
  }
- if(snow){for(let i=0;i<bank.length;i++){const level=Math.round(bank[i]);if(level){rect(ctx,i*12,h-level,12,level,"#dbe5df");rect(ctx,i*12,h-level,12,1,"#edf4ed")}}
+ if(snow){for(let i=0;i<bank.length;i++){const level=Math.min(24,Math.round(bank[i]));if(level){rect(ctx,i*12,h-level,12,level,"#dbe5df");rect(ctx,i*12,h-level,12,1,"#edf4ed")}}
 
  if(!seeded&&bank.some(v=>v>=2)){seeded=true;addBall();addBall()}
  for(let i=prints.length-1;i>=0;i--){const v=prints[i];if(clock-v.at>16000){prints.splice(i,1);continue}ctx.globalAlpha=1-(clock-v.at)/17000;rect(ctx,v.x-3,h-snowAt(v.x)+2,3,2,"#829d9b");rect(ctx,v.x+2,h-snowAt(v.x)+4,3,2,"#829d9b");ctx.globalAlpha=1}

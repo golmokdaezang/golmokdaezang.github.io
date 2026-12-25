@@ -1,31 +1,43 @@
 /* Original synthesized interface effects and original background music. */
 (()=>{
 "use strict";
-const KEY="marine-os-sound-v1",defaults={enabled:true,volume:35,system:true,character:true,musicEnabled:true,musicVolume:30,musicTrack:"cycle"};
+const KEY="marine-os-sound-v1",defaults={enabled:true,volume:35,system:true,character:true,musicEnabled:true,musicVolume:30,musicTrack:"weather"};
 let prefs={...defaults},ctx=null,master=null,noise=null;
-try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v){prefs={...defaults,...v,enabled:v.enabled===true,musicEnabled:v.musicEnabled===true};prefs.volume=clampVolume(v.volume,35);prefs.musicVolume=clampVolume(v.musicVolume,30);if(!["a","c","d","e","f","g","cycle"].includes(prefs.musicTrack))prefs.musicTrack="cycle"}}catch{}
+try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v){prefs={...defaults,...v,enabled:v.enabled===true,musicEnabled:v.musicEnabled===true};prefs.volume=clampVolume(v.volume,35);prefs.musicVolume=clampVolume(v.musicVolume,30);if(!["a","c","d","e","f","g","cycle","weather"].includes(prefs.musicTrack))prefs.musicTrack="weather"}}catch{}
 try{if(!localStorage.getItem("marine-os-sound-defaults-v2")){prefs.enabled=true;prefs.musicEnabled=true;localStorage.setItem(KEY,JSON.stringify(prefs));localStorage.setItem("marine-os-sound-defaults-v2","1")}}catch{}
+try{if(!localStorage.getItem("marine-os-weather-music-v1")){if(prefs.musicTrack==="cycle")prefs.musicTrack="weather";localStorage.setItem(KEY,JSON.stringify(prefs));localStorage.setItem("marine-os-weather-music-v1","1")}}catch{}
 const last=new Map(),controls=new Set();
 const tracks={a:"조용한 레트로 기록실",c:"잔잔한 전자 작업실",d:"포근한 픽셀 사무실",e:"눈 오는 밤",f:"비 오는 기록실",g:"잔잔한 바다"},order=Object.keys(tracks);
 const characterCues=new Set(["lift","land","grip","climb","paper","scraps","shred","chair"]);
-let music=null,current="a",gesture=false,lastSpecific=-Infinity;
+let music=null,cycleCurrent="a",normalCurrent="a",gesture=false,lastSpecific=-Infinity;
+const weatherTracks={snow:"e",rain:"f",sea:"g"},normalOrder=["a","c","d"];
+function musicChoice(){const mode=window.MarineWeather?.get?.().mode||"off",track=prefs.musicTrack;
+ if(track==="weather")return weatherTracks[mode]?{next:weatherTracks[mode]}:{next:normalCurrent,list:normalOrder};
+ if(track==="cycle")return {next:cycleCurrent,list:order};
+ return {next:track};
+}
 function clampVolume(v,fallback=0){return Number.isFinite(Number(v))?Math.max(0,Math.min(100,Number(v))):fallback}
 function syncMusic(){
  if(!prefs.musicEnabled||!prefs.musicVolume||document.hidden ){music?.pause();return}
- const next=prefs.musicTrack==="cycle"?current:prefs.musicTrack;
- if(!music){music=new Audio();music.preload="none";music.addEventListener("ended",()=>{if(prefs.musicTrack==="cycle"){current=order[(order.indexOf(current)+1)%order.length];syncMusic()}})}
- if(music.dataset.track!==next){music.dataset.track=next;music.src="/assets/audio/marine/"+next+".mp3?v=3";current=next}
- music.loop=prefs.musicTrack!=="cycle";music.volume=prefs.musicVolume/100;
+ const {next,list}=musicChoice();
+ if(!music){music=new Audio();music.preload="none";music.addEventListener("ended",()=>{const choice=musicChoice();if(!choice.list)return;const n=choice.list[(choice.list.indexOf(choice.next)+1)%choice.list.length];if(prefs.musicTrack==="weather")normalCurrent=n;else cycleCurrent=n;syncMusic()})}
+ if(music.dataset.track!==next){music.dataset.track=next;music.src="/assets/audio/marine/"+next+".mp3?v=3"}
+ music.loop=!list;music.volume=prefs.musicVolume/100;
  if(music.paused){Promise.resolve(music.play()).catch(()=>{}).finally(()=>{if(!prefs.musicEnabled||document.hidden||!prefs.musicVolume)music.pause()})}
 }
-function activate(){gesture=true;unlock();syncMusic();if(pendingAuth){play(pendingAuth);pendingAuth=""}const boot=document.getElementById("boot-screen");if(boot&&!boot.hidden&&!bootAttempt){bootAttempt=true;play("bootLoad")}}
-let bootAttempt=false,pendingAuth="";
+let pendingBoot="bootLoad",pendingAuth="";const playedBoot=new Set();
+function flushBoot(){
+ if(!pendingBoot||!ctx||ctx.state!=="running"||document.hidden)return;
+ const cue=pendingBoot;pendingBoot="";
+ if(playCue(cue))playedBoot.add(cue);
+}
+function activate(){gesture=true;unlock();flushBoot();syncMusic();if(pendingAuth){play(pendingAuth);pendingAuth=""}}
 function auth(isAdmin){try{const prior=sessionStorage.getItem("marine-admin-audio-state"),next=isAdmin?"admin":"visitor",event=sessionStorage.getItem("marine-auth-sound");sessionStorage.setItem("marine-admin-audio-state",next);sessionStorage.removeItem("marine-auth-sound");pendingAuth=event||(prior&&prior!==next?(isAdmin?"login":"logout"):"");if(pendingAuth&&gesture){play(pendingAuth);pendingAuth=""}}catch{}}
 
 
 function unlock(){
  if(!prefs.enabled||document.hidden)return;
- try{if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();master=ctx.createGain();master.gain.value=prefs.volume/100*.42;master.connect(ctx.destination)}
+ try{if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();master=ctx.createGain();master.gain.value=prefs.volume/100*.42;master.connect(ctx.destination);ctx.addEventListener("statechange",flushBoot)}
  if(ctx.state==="suspended")ctx.resume().catch(()=>{});
  }catch{}
 }
@@ -102,15 +114,23 @@ const extra={
 Object.assign(cues,extra);
 const cooldown={scraps:450,paper:250,land:120,shred:850,mail:700};
 function play(name){
+ if(name==="bootLoad"||name==="bootReady"){
+  if(playedBoot.has(name)||name==="bootLoad"&&(playedBoot.has("bootReady")||pendingBoot==="bootReady"))return false;
+  if(!prefs.enabled||!prefs.system||!prefs.volume){pendingBoot="";return false}
+  pendingBoot=name;unlock();flushBoot();return playedBoot.has(name);
+ }
+ return playCue(name);
+}
+function playCue(name){
  if(!prefs.enabled||!prefs.volume||document.hidden||!cues[name]||(!prefs.character&&characterCues.has(name))||(!prefs.system&&!characterCues.has(name)&&name!=="test"))return false;
  if(!["click","button","select","test"].includes(name))lastSpecific=performance.now();
- unlock();if(!ctx)return false;if(ctx.state!=="running"){if(gesture&&ctx.state==="suspended")ctx.resume().then(()=>{if(ctx.state==="running")play(name)}).catch(()=>{});return false}
+ unlock();if(!ctx)return false;if(ctx.state!=="running"){if(gesture&&ctx.state==="suspended")ctx.resume().then(()=>{if(ctx.state==="running")playCue(name)}).catch(()=>{});return false}
  const now=performance.now();if(now-(last.get(name)??-Infinity)<(cooldown[name]||(name==="terminalKey"?35:110)))return false;last.set(name,now);
  try{cues[name](ctx.currentTime+.008);return true}catch{return false}
 }
 function set(next){prefs={...prefs,...next,volume:clampVolume(next.volume),musicVolume:clampVolume(next.musicVolume)};try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch{}if(master){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(prefs.enabled?prefs.volume/100*.42:0,ctx.currentTime,.025)}if(prefs.enabled)unlock();syncMusic();for(const c of controls){if(!c.root.isConnected){controls.delete(c);continue}c.refresh()}}
 function mount(root){
- const box=document.createElement("section");box.className="mp-sound-settings";box.innerHTML='<h3>효과음</h3><label class="mp-sound-switch"><input data-pref="enabled" type="checkbox"> 효과음 켜기</label><label class="mp-sound-switch"><input data-pref="system" type="checkbox"> 시스템 효과음</label><label class="mp-sound-switch"><input data-pref="character" type="checkbox"> 캐릭터 효과음</label><label class="mp-sound-volume">볼륨 <output data-out="volume"></output><input data-pref="volume" type="range" min="0" max="100" step="1" aria-label="효과음 볼륨"></label><button type="button">효과음 들어보기</button><h3>배경음악</h3><label class="mp-sound-switch"><input data-pref="musicEnabled" type="checkbox"> 배경음악 켜기</label><label>재생곡 <select data-pref="musicTrack"><option value="cycle">A → C → D → E → F → G 순환 재생</option><option value="a">A · 조용한 레트로 기록실</option><option value="c">C · 잔잔한 전자 작업실</option><option value="d">D · 포근한 픽셀 사무실</option><option value="e">E · 눈 오는 밤</option><option value="f">F · 비 오는 기록실</option><option value="g">G · 잔잔한 바다</option></select></label><label class="mp-sound-volume">볼륨 <output data-out="musicVolume"></output><input data-pref="musicVolume" type="range" min="0" max="100" aria-label="배경음악 볼륨"></label><p>이 브라우저에만 설정이 저장됩니다.</p>';
+ const box=document.createElement("section");box.className="mp-sound-settings";box.innerHTML='<h3>효과음</h3><label class="mp-sound-switch"><input data-pref="enabled" type="checkbox"> 효과음 켜기</label><label class="mp-sound-switch"><input data-pref="system" type="checkbox"> 시스템 효과음</label><label class="mp-sound-switch"><input data-pref="character" type="checkbox"> 캐릭터 효과음</label><label class="mp-sound-volume">볼륨 <output data-out="volume"></output><input data-pref="volume" type="range" min="0" max="100" step="1" aria-label="효과음 볼륨"></label><button type="button">효과음 들어보기</button><h3>배경음악</h3><label class="mp-sound-switch"><input data-pref="musicEnabled" type="checkbox"> 배경음악 켜기</label><label>재생곡 <select data-pref="musicTrack"><option value="weather">날씨에 맞춰 자동 재생</option><option value="cycle">A → C → D → E → F → G 순환 재생</option><option value="a">A · 조용한 레트로 기록실</option><option value="c">C · 잔잔한 전자 작업실</option><option value="d">D · 포근한 픽셀 사무실</option><option value="e">E · 눈 오는 밤</option><option value="f">F · 비 오는 기록실</option><option value="g">G · 잔잔한 바다</option></select></label><label class="mp-sound-volume">볼륨 <output data-out="musicVolume"></output><input data-pref="musicVolume" type="range" min="0" max="100" aria-label="배경음악 볼륨"></label><p>이 브라우저에만 설정이 저장됩니다.</p>';
  const test=box.querySelector("button"),fields=[...box.querySelectorAll("[data-pref]")];
  function refresh(){for(const c of fields){const k=c.dataset.pref;if(c.type==="checkbox")c.checked=!!prefs[k];else c.value=String(prefs[k]);if(c.type==="range")box.querySelector('[data-out="'+k+'"]').textContent=prefs[k]+"%"}test.disabled=!prefs.enabled||!prefs.volume}
  for(const c of fields){const update=()=>{gesture=true;set({...prefs,[c.dataset.pref]:c.type==="checkbox"?c.checked:c.type==="range"?Number(c.value):c.value})};if(c.type==="range")c.oninput=update;else c.onchange=update}
@@ -118,13 +138,13 @@ function mount(root){
  root.append(box);controls.add({root:box,refresh});refresh();
 }
 function init(){
- const b=document.getElementById("marineSoundButton");if(!b)return;let panel=null;syncMusic();unlock();
+ const b=document.getElementById("marineSoundButton");if(!b)return;let panel=null;syncMusic();play("bootLoad");
  b.onclick=()=>{if(panel?.isConnected){panel.remove();panel=null;b.setAttribute("aria-expanded","false");return}panel=document.createElement("div");panel.id="marine-sound-panel";mount(panel);document.getElementById("work").append(panel);b.setAttribute("aria-expanded","true")};
  document.addEventListener("pointerdown",e=>{if(panel?.isConnected&&!panel.contains(e.target)&&!b.contains(e.target)){panel.remove();panel=null;b.setAttribute("aria-expanded","false")}},true);
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&panel?.isConnected){panel.remove();panel=null;b.setAttribute("aria-expanded","false");b.focus()}});
 }
-window.addEventListener("pointerdown",activate,{passive:true,capture:true});window.addEventListener("keydown",activate,{passive:true,capture:true});
-document.addEventListener("visibilitychange",syncMusic);
+window.addEventListener("pointerdown",activate,{passive:true,capture:true});window.addEventListener("pointerup",activate,{passive:true,capture:true});window.addEventListener("keydown",activate,{passive:true,capture:true});
+document.addEventListener("visibilitychange",()=>{syncMusic();flushBoot()});
 document.addEventListener("click",e=>{
  const el=e.target.closest?.("button, a, select, input[type=checkbox], [role=button]");
  if(!el||el.disabled||el.closest(".mp-sound-settings,.mw-titlebar,.mw-task,.mm-card,.mx-terminal,.ws-calendar-grid,.ws-calendar-arrow"))return;
@@ -134,6 +154,6 @@ document.addEventListener("click",e=>{
 window.addEventListener("marine:records-changed",()=>play("save"));
 window.addEventListener("marine:mission-completed",e=>play(e.detail?.all?"taskAll":"taskDone"));
 
-window.MarineAudio={play,mount,auth,get:()=>({...prefs})};
+window.MarineAudio={play,mount,auth,weatherChanged:syncMusic,get:()=>({...prefs})};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();

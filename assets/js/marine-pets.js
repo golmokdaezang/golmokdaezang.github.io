@@ -45,7 +45,8 @@ const UMBRELLA_LINES={
  close:{akainu:"그쳤군.",kizaru:"벌써 그친 건가~",aokiji:"이제 접어도 되겠다."}
 };
 const TOOL_NAMES={umbrella:"우산",broom:"빗자루",pan:"쓰레받이"};
-const toolsOnFloor=new Map();let toolDrag=null;
+const toolsOnFloor=new Map();let toolDrag=null,nextPanCheck=0,pendingPanCleaner=null;
+const PAN_LINES={akainu:"쓰레받이를 가져오게.",kizaru:"쓰레받이가 필요하군~",aokiji:"쓰레받이 좀 줄래?"};
 const PILE_LINES={akainu:"정리 좀 하게.",kizaru:"많이도 쌓였군~",aokiji:"청소해야겠는데."};
 const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 let work,layer,config=defaults(),publicConfig=defaults(),admin=false,raf=0,last=0,started=false,drag=null,seenAt=0,meetingAt=0,restWakeAt=0;
@@ -391,10 +392,16 @@ function tickPetAction(p,now,dt){
  if(a.kind==="clean"){
   p.brush.hidden=false;const s=size(p);if(a.stage==="descend"){p.y=Math.min(floor(p),p.y+dt*.85);if(p.y>=floor(p)){a.stage="approach";setState(p,"carry",0,now)}return}
   p.y=floor(p);
-  if(a.stage==="approach"){if(walkTo(p,clamp(a.startX,0,maxX),dt)){a.stage="sweep";setState(p,"walk",0,now)}return}
+  const pan=floorPan(),panX=pan?.x??null;
+  if((panX===null)!==(a.panX===null)||panX!==null&&Math.abs(panX-a.panX)>22){a.pass=0;planClean(p,a,panX);setState(p,"carry",0,now)}
+  if(a.stage==="approach"){if(walkTo(p,clamp(a.startX,0,maxX),dt)){a.stage="sweep";cleanAt(a.pass===1?0:w-1,a.pass===1?1:-1,"broom",dt);setState(p,"walk",0,now)}return}
   const prior=p.x,done=walkTo(p,clamp(a.target,0,maxX),dt),delta=p.x-prior;
-  if(Math.abs(delta)>.05){const edge=p.x+s.w*(delta<0?.15:.85);cleanAt(edge,delta,"broom",dt)}
-  if(done){p.brush.hidden=true;spawnTool("broom",p.x+s.w/2);finishPetAction(p,now)}return;
+  if(Math.abs(delta)>.05||done){const dir=a.pass===1?1:-1,steps=Math.max(1,Math.ceil(Math.abs(delta)/12));for(let i=1;i<=steps;i++){const edge=prior+delta*i/steps+s.w*(dir<0?.15:.85);cleanAt(edge,delta/steps||dir,"broom",dt)}}
+  if(done){
+   if(pan){collectPan(pan,now);if(a.pass===0){a.pass=1;planClean(p,a,pan.x);setState(p,"carry",0,now);return}}
+   else{pendingPanCleaner=p.id;speak(p,PAN_LINES[p.id]);}
+   p.brush.hidden=true;spawnTool("broom",p.x+s.w/2);finishPetAction(p,now)
+  }return;
  }
  if(a.kind==="shred"){
   const m=machineRect(),s=size(p),target=clamp(m.x-s.w+6,0,maxX);
@@ -496,6 +503,7 @@ function hoverScraps(now,step){
 function tickProps(now,dt){
  if(!shredder)return;
  const m=machineRect(),{w,h}=dims(),step=Math.min(3,dt/16.67);for(const t of toolsOnFloor.values())if(toolDrag?.t!==t&&(t.y!==h||t.x>w-16)){t.y=h;t.x=clamp(t.x,16,w-16);toolDraw(t)}
+ if(now>=nextPanCheck){nextPanCheck=now+110;const pan=floorPan();if(pan){collectPan(pan,now);if(pendingPanCleaner){const cleaner=pets.get(pendingPanCleaner),broom=toolsOnFloor.get("broom");if(!cleaner){pendingPanCleaner=null}else if(broom&&toolDrag?.t!==broom&&eligiblePet(cleaner)){pendingPanCleaner=null;giveTool(cleaner,broom)}}}}
  shredder.style.left=m.x+"px";shredder.style.top=m.y+"px";shredder.style.width=m.w+"px";shredder.style.height=m.h+"px";
  if(shredUntil&&now>=shredUntil){shredder.classList.remove("is-working");shredUntil=0}
  if(now>=nextPaper&&!papers.size&&!shredJob&&!reduced())spawnPaper(null,true);
@@ -556,25 +564,29 @@ function removeTool(t){t.el.remove();toolsOnFloor.delete(t.kind)}
 function sayUmbrella(p,kind,ms=2400){speak(p,UMBRELLA_LINES[kind][p.id],ms)}
 function updateUmbrella(p,now){
  if(!p.umbrellaOwned)return;const rain=window.MarineWeather?.get?.().mode==="rain";
- if(p.umbrellaOpening&&now>=p.umbrellaOpening){p.umbrellaOpening=0;if(rain){p.umbrella.dataset.open="true";sayUmbrella(p,"open")}}
- if(!rain&&p.umbrella.dataset.open==="true"){delete p.umbrella.dataset.open;p.umbrellaOpening=0;sayUmbrella(p,"close")}
- if(rain&&!p.umbrellaOpening&&p.umbrella.dataset.open!=="true"){p.umbrellaOpening=now+700}
+ if(!rain){const wasOpen=p.umbrella.dataset.open==="true";delete p.umbrella.dataset.open;p.umbrellaOpening=0;p.umbrella.hidden=true;if(wasOpen)sayUmbrella(p,"close");return}
+ if(p.umbrellaOpening&&now>=p.umbrellaOpening){p.umbrellaOpening=0;p.umbrella.dataset.open="true";p.umbrella.hidden=false;sayUmbrella(p,"open")}
+ if(!p.umbrellaOpening&&p.umbrella.dataset.open!=="true"){p.umbrellaOpening=now+700;p.umbrella.hidden=true}
 }
 function weatherChanged(mode,previous){
- for(const p of pets.values())if(p.umbrellaOwned){if(mode==="rain"){p.umbrellaOpening=performance.now()+900}else if(previous==="rain"){p.umbrellaOpening=0;delete p.umbrella.dataset.open;sayUmbrella(p,"close")}}
+ for(const p of pets.values())if(p.umbrellaOwned){if(mode==="rain"){p.umbrella.hidden=true;p.umbrellaOpening=performance.now()+900}else{p.umbrellaOpening=0;delete p.umbrella.dataset.open;p.umbrella.hidden=true;if(previous==="rain")sayUmbrella(p,"close")}}
 }
 function giveTool(p,t){
  if(!eligiblePet(p))return false;
- if(t.kind==="umbrella"){removeTool(t);p.umbrellaOwned=true;p.umbrella.hidden=false;delete p.umbrella.dataset.open;p.umbrellaOpening=window.MarineWeather?.get?.().mode==="rain"?performance.now()+2600:0;sayUmbrella(p,"receive");p.lastAction=performance.now();return true}
+ if(t.kind==="umbrella"){removeTool(t);p.umbrellaOwned=true;p.umbrella.hidden=true;delete p.umbrella.dataset.open;p.umbrellaOpening=window.MarineWeather?.get?.().mode==="rain"?performance.now()+2600:0;sayUmbrella(p,"receive");p.lastAction=performance.now();return true}
  if(t.kind!=="broom")return false;
- removeTool(t);const now=performance.now(),above=!!p.platform,max=Math.max(0,dims().w-size(p).w);clearSurface(p);p.action={kind:"clean",stage:above?"descend":"approach",startX:max,target:0};p.brush.hidden=false;p.lastAction=now;setState(p,"carry",0,now);return true;
+ removeTool(t);const now=performance.now(),above=!!p.platform;clearSurface(p);pendingPanCleaner=null;p.action={kind:"clean",pass:0};planClean(p,p.action,floorPan()?.x??null);if(above)p.action.stage="descend";p.brush.hidden=false;p.lastAction=now;setState(p,"carry",0,now);return true;
 }
+function floorPan(){const p=toolsOnFloor.get("pan");return p&&toolDrag?.t!==p&&Math.abs(p.y-dims().h)<3?p:null}
+function planClean(p,a,panX){const max=Math.max(0,dims().w-size(p).w),s=size(p);a.panX=panX;a.stage="approach";a.startX=a.pass===1?0:max;a.target=panX===null?0:clamp(panX-s.w*(a.pass===1?.85:.15),0,max)}
+function collectPan(p,now){if(cleanAt(p.x,0,"pan")){p.collectUntil=now+220;p.el.dataset.collect="true"}else if(now>=(p.collectUntil||0))delete p.el.dataset.collect}
 function cleanAt(x,dx,kind,dt=16.7){
- const {w}=dims(),r=kind==="pan"?19:28,target=clamp(x+Math.sign(dx||-1)*25,3,w-3);let touched=false;
+ const {w}=dims(),r=kind==="pan"?19:28,pan=kind==="broom"?floorPan():null,nearPan=pan&&Math.abs(pan.x-x)<=46,target=nearPan?pan.x:clamp(x+Math.sign(dx||-1)*25,3,w-3);let touched=false;
  if(kind==="pan"){for(let i=scraps.length-1;i>=0;i--){if(scraps[i].grounded&&Math.abs(scraps[i].x-x)<r){scraps.splice(i,1);touched=true}}}
- else if(Math.abs(dx)>.05){for(const s of scraps){if(s.grounded&&Math.abs(s.x-x)<r){const dir=Math.sign(dx),front=x+dir*18,move=clamp(dx*1.5,-9,9);s.x=clamp(dir>0?Math.max(s.x+move,front):Math.min(s.x+move,front),2,w-3);s.v=0;touched=true}}}
- window.MarineWeather?.cleanFloor?.(x,r,kind==="pan"?"collect":"sweep",target);
- if(touched)sound("scraps");
+ else if(Math.abs(dx)>.05){for(const s of scraps){if(s.grounded&&Math.abs(s.x-x)<r){const dir=Math.sign(dx),front=x+dir*18,move=clamp(dx*1.5,-9,9);s.x=nearPan?pan.x:clamp(dir>0?Math.max(s.x+move,front):Math.min(s.x+move,front),2,w-3);s.v=0;touched=true}}}
+ const moved=window.MarineWeather?.cleanFloor?.(x,r,kind==="pan"?"collect":"sweep",target)||0;
+ if(touched||moved>0)sound("scraps");
+ return touched||moved>0;
 }
 function beginTool(e,t){
  if(e.button!==0||toolDrag||drag||paperDrag||searchGrab)return;e.preventDefault();e.stopPropagation();const first=pointInLayer(e.clientX,e.clientY);if(!first)return;
