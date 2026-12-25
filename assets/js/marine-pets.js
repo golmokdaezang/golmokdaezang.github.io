@@ -20,7 +20,7 @@ const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 let work,layer,config=defaults(),publicConfig=defaults(),admin=false,raf=0,last=0,started=false,drag=null,seenAt=0,meetingAt=0;
 const pets=new Map(),foods=new Map();
 // Fictional desktop props: no archive, filesystem, or database calls.
-let shredder=null,confetti=null,ctx=null,paperDrag=null,searchGrab=null,shredJob=null,shredUntil=0,nextPaper=0,nextRest=0,sweep=null;
+let shredder=null,confetti=null,ctx=null,paperDrag=null,searchGrab=null,shredJob=null,shredUntil=0,nextPaper=0,nextRest=0,sweep=null,mouseFloor=null;
 const papers=new Map(),scraps=[];let paperId=0;
 const PAPER_LIMIT=8,SCRAP_LIMIT=1200,REST_IDLE=90000;
 
@@ -149,16 +149,36 @@ function mountProps(){
  const cabinet=elt("span","mp-shredder-cabinet"),bin=elt("span","mp-shredder-bin"),head=elt("span","mp-shredder-head"),slot=elt("i","mp-shredder-slot"),light=elt("i","mp-shredder-led"),sheet=elt("i","mp-shredder-insert");
  head.append(slot,light,sheet);cabinet.append(bin);shredder.append(cabinet,head);layer.append(shredder);
  nextPaper=performance.now()+rnd(20000,36000);nextRest=performance.now()+REST_IDLE;
+ // Track mouse hover at the window in capture phase. The pointer-transparent
+ // canvas never needs a click or pointer capture to receive the hover effect.
+ const blocked=target=>target?.closest?.(".mw-window,.ws-widget,.ws-sticky,.ws-drawer,.ws-attendance-sheet");
+ const floorPoint=e=>{
+  const r=layer.getBoundingClientRect(),w=layer.clientWidth,h=layer.clientHeight;
+  if(!r.width||!r.height)return null;
+  const x=(e.clientX-r.left)*w/r.width,y=(e.clientY-r.top)*h/r.height;
+  return x>=0&&x<=w&&y>=h-48&&y<=h?{x,y,w,h}:null;
+ };
+ window.addEventListener("mousemove",e=>{
+  const point=floorPoint(e);
+  if(!point||blocked(e.target)){mouseFloor=null;return}
+  const old=mouseFloor;
+  mouseFloor={...point,dx:old?clamp(point.x-old.x,-14,14):0,at:performance.now(),clientX:e.clientX,clientY:e.clientY};
+ },{capture:true,passive:true});
+ window.addEventListener("mouseout",e=>{if(!e.relatedTarget)mouseFloor=null},{passive:true});
+ window.addEventListener("blur",()=>{mouseFloor=null});
+ work.addEventListener("pointerleave",()=>{mouseFloor=null});
+ // Touch swiping remains available without intercepting normal desktop controls.
  work.addEventListener("pointerdown",e=>{
-  if(e.button!==0||e.target.closest?.(".mw-window,button,input,textarea,select,.ws-sticky,.ws-drawer,.ws-attendance-sheet"))return;
-  const r=work.getBoundingClientRect();if(e.clientY<r.bottom-30)return;
-  sweep={id:e.pointerId,x:e.clientX-r.left};try{work.setPointerCapture(e.pointerId)}catch{}
+  if(e.pointerType==="mouse"||e.button!==0||blocked(e.target)||e.target.closest?.("button,input,textarea,select"))return;
+  const point=floorPoint(e);if(!point)return;sweep={id:e.pointerId,...point};
+  try{work.setPointerCapture(e.pointerId)}catch{}
  });
  work.addEventListener("pointermove",e=>{
-  if(!sweep||e.pointerId!==sweep.id)return;const r=work.getBoundingClientRect(),x=e.clientX-r.left,delta=x-sweep.x;
-  if(e.clientY>=r.bottom-40)for(const p of scraps)if(p.grounded&&Math.abs(p.x-x)<24)p.v=clamp(p.v+delta*.25,-5,5);
-  sweep.x=x;
- });
+  if(!sweep||e.pointerId!==sweep.id)return;const point=floorPoint(e);if(!point||blocked(e.target))return;
+  const dx=clamp(point.x-sweep.x,-14,14);
+  for(const p of scraps)if(p.grounded&&Math.hypot(p.x-point.x,point.h-2-p.y-point.y)<18)p.v=clamp(p.v+dx*.25,-3.5,3.5);
+  Object.assign(sweep,point);
+ },{passive:true});
  const stop=e=>{if(sweep?.id===e.pointerId)sweep=null};
  work.addEventListener("pointerup",stop);work.addEventListener("pointercancel",stop);work.addEventListener("lostpointercapture",stop);
  window.addEventListener("marine:window-drag",e=>pushWindow(e.detail));
@@ -280,6 +300,23 @@ function pushScraps(p,prevX){
  const s=size(p),edge=p.x+(d>0?s.w*.75:s.w*.25),dir=Math.sign(d);
  for(const strip of scraps)if(strip.grounded&&Math.abs(strip.x-edge)<18)strip.v=clamp(strip.v+dir*Math.min(.22,Math.abs(d)*.21),-2,2);
 }
+function hoverScraps(now,step){
+ if(!mouseFloor||!step||!scraps.length)return;
+ const m=mouseFloor,{w,h}=dims();
+ if(m.w!==w||m.h!==h){mouseFloor=null;return}
+ // Continue to push while the cursor is resting in contact with the pile.
+ const hit=document.elementFromPoint?.(m.clientX,m.clientY);
+ if(hit?.closest?.(".mw-window,.ws-widget,.ws-sticky,.ws-drawer,.ws-attendance-sheet")){mouseFloor=null;return}
+ const dx=now-m.at<110?m.dx:0;
+ for(const p of scraps){
+  if(!p.grounded)continue;
+  const d=Math.hypot(p.x+2-m.x,h-2-p.y-m.y);
+  if(d>=24)continue;
+  const dir=Math.abs(dx)>.5?Math.sign(dx):(p.x+2>=m.x?1:-1);
+  const force=(1-d/24)*(.75+Math.min(1.35,Math.abs(dx)*.12));
+  p.v=clamp(p.v+step*dir*force,-3.8,3.8);
+ }
+}
 function tickProps(now,dt){
  if(!shredder)return;
  const m=machineRect(),{w,h}=dims(),step=Math.min(3,dt/16.67);
@@ -314,6 +351,7 @@ function tickProps(now,dt){
  if(!ctx||!w)return;
  if(confetti.width!==w){confetti.width=w;confetti.height=48}
  ctx.clearRect(0,0,w,48);
+ hoverScraps(now,step);
  const count=new Map(),palette=["#e5dfc7","#f4efdc","#cfd5c4","#ede7d4"];
  for(const s of scraps){
   s.x+=s.v*step;if(s.x<1||s.x>w-2){s.x=clamp(s.x,1,w-2);s.v*=-.25}
