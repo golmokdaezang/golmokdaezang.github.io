@@ -1240,6 +1240,7 @@ function mountSettings(root){
  if(window.MarinePets)window.MarinePets.mountSettings(petsPanel,{admin,value:settings.pets,save:async val=>{const prev=settings.pets;settings.pets=val;try{return await savePublic()}catch(e){settings.pets=prev;throw e}}});
  if(!admin){root.append(button("관리자 로그인",()=>location.href="/login/"));return}
  const soundPanel=panel("소리");window.MarineAudio?.mount(soundPanel);
+ const phonePanel=panel("휴대폰 알림");window.MarinePhone?.mount(phonePanel,client);if(new URLSearchParams(location.search).get("phone")==="contact")tabs.find(t=>t.part===phonePanel)?.b.click();
  const personnelPanel=panel("인사기록"),internetPanel=panel("인터넷"),newsPanel=panel("신문"),announcePanel=panel("알림"),folderPanel=panel("폴더");
  const form=node("div",null,"ws-form"),name=field(form,"직원증 이름",settings.name),job=field(form,"직원증 분야",settings.field),hist=field(form,"공개 이력 (한 줄에 제목 | 설명)",settings.history.map(x=>x.title+" | "+x.text).join("\n"),true),secret=field(form,"사용자 지정 비밀 검색어 (한 줄에 검색어 | 제목 | 내용)",settings.secrets.map(x=>x.key+" | "+x.title+" | "+x.text).join("\n"),true);
  const newsLabel=node("label","보안 뉴스 폴더"),news=node("select"),auto=node("option","보안뉴스 폴더 전체");auto.value="";news.append(auto);for(const b of securityNewsBooks()){const o=node("option",b.name);o.value=b.slug;news.append(o)}news.value=securityNewsBooks().some(b=>b.slug===settings.newsFolder)?settings.newsFolder:"";newsLabel.append(news);form.append(newsLabel);
@@ -1298,6 +1299,7 @@ async function init(){
   if(window.MarineBoot)await window.MarineBoot.finish();else $("boot-screen").hidden=true;
   window.MarineAudio?.play("bootReady");
   window.MarineExtras?.announce($("desktop"),settings.announcements||["오늘도 정상적으로 출근하셨습니다."]);pendingRewards();checkScheduleMails();if(admin)showAttendance();
+  const phoneTarget=new URLSearchParams(location.search).get("phone");if(admin&&phoneTarget){if(phoneTarget==="mail")openApp("mail");else if(phoneTarget==="mission")document.querySelector("#marine-mission-board .mm-rope")?.click();else if(phoneTarget==="contact")openApp("settings");}
   try{window.MarineWeather?.start($("work"))}catch(e){console.warn("배경 효과 시작 실패",e)}
   try{window.MarinePets?.start($("work"),settings.pets,admin)}catch(e){console.warn("캐릭터 모듈 시작 실패",e)}
  }catch(e){window.MarineAudio?.play("error");$("desktop").hidden=true;$("boot-status").textContent="시스템을 시작하지 못했습니다. "+e.message;$("retry").hidden=false;$("boot-screen").classList.add("boot-error")}

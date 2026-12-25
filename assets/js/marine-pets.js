@@ -562,18 +562,24 @@ function spawnTool(kind,x=dims().w*.5){
 }
 function removeTool(t){t.el.remove();toolsOnFloor.delete(t.kind)}
 function sayUmbrella(p,kind,ms=2400){speak(p,UMBRELLA_LINES[kind][p.id],ms)}
+function foldUmbrella(p,now){
+ const wasOpen=p.umbrella.dataset.open==="true";delete p.umbrella.dataset.open;p.umbrellaOpening=0;
+ if(wasOpen){p.umbrellaFolding=now+360;p.umbrella.dataset.folding="true";p.umbrella.hidden=false;sayUmbrella(p,"close")}
+ else if(!p.umbrellaFolding)p.umbrella.hidden=true;
+}
 function updateUmbrella(p,now){
  if(!p.umbrellaOwned)return;const rain=window.MarineWeather?.get?.().mode==="rain";
- if(!rain){const wasOpen=p.umbrella.dataset.open==="true";delete p.umbrella.dataset.open;p.umbrellaOpening=0;p.umbrella.hidden=true;if(wasOpen)sayUmbrella(p,"close");return}
+ if(!rain){if(p.umbrella.dataset.open==="true")foldUmbrella(p,now);if(p.umbrellaFolding&&now>=p.umbrellaFolding){p.umbrellaFolding=0;delete p.umbrella.dataset.folding;p.umbrella.hidden=true}else if(!p.umbrellaFolding)p.umbrella.hidden=true;return}
+ if(p.umbrellaFolding){p.umbrellaFolding=0;delete p.umbrella.dataset.folding;p.umbrella.hidden=true}
  if(p.umbrellaOpening&&now>=p.umbrellaOpening){p.umbrellaOpening=0;p.umbrella.dataset.open="true";p.umbrella.hidden=false;sayUmbrella(p,"open")}
  if(!p.umbrellaOpening&&p.umbrella.dataset.open!=="true"){p.umbrellaOpening=now+700;p.umbrella.hidden=true}
 }
 function weatherChanged(mode,previous){
- for(const p of pets.values())if(p.umbrellaOwned){if(mode==="rain"){p.umbrella.hidden=true;p.umbrellaOpening=performance.now()+900}else{p.umbrellaOpening=0;delete p.umbrella.dataset.open;p.umbrella.hidden=true;if(previous==="rain")sayUmbrella(p,"close")}}
+ const now=performance.now();for(const p of pets.values())if(p.umbrellaOwned){if(mode==="rain"){p.umbrellaFolding=0;delete p.umbrella.dataset.folding;p.umbrella.hidden=true;p.umbrellaOpening=now+900}else foldUmbrella(p,now)}
 }
 function giveTool(p,t){
  if(!eligiblePet(p))return false;
- if(t.kind==="umbrella"){removeTool(t);p.umbrellaOwned=true;p.umbrella.hidden=true;delete p.umbrella.dataset.open;p.umbrellaOpening=window.MarineWeather?.get?.().mode==="rain"?performance.now()+2600:0;sayUmbrella(p,"receive");p.lastAction=performance.now();return true}
+ if(t.kind==="umbrella"){removeTool(t);p.umbrellaOwned=true;p.umbrella.hidden=true;p.umbrellaFolding=0;delete p.umbrella.dataset.folding;delete p.umbrella.dataset.open;p.umbrellaOpening=window.MarineWeather?.get?.().mode==="rain"?performance.now()+2600:0;sayUmbrella(p,"receive");p.lastAction=performance.now();return true}
  if(t.kind!=="broom")return false;
  removeTool(t);const now=performance.now(),above=!!p.platform;clearSurface(p);pendingPanCleaner=null;p.action={kind:"clean",pass:0};planClean(p,p.action,floorPan()?.x??null);if(above)p.action.stage="descend";p.brush.hidden=false;p.lastAction=now;setState(p,"carry",0,now);return true;
 }

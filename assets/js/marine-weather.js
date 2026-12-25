@@ -44,8 +44,8 @@ function addCap(s){
  if(!cap||cap.el.parentElement!==s.el){
   cap?.el.remove();const el=node("span","mw-attached-snow");if(getComputedStyle(s.el).position==="static")s.el.classList.add("mw-snow-host");el.setAttribute("aria-hidden","true");s.el.append(el);cap={el,level:0};caps.set(s.id,cap);
  }
- cap.level=Math.min(7,cap.level+.11);const n=Math.round(cap.level);
- if(cap.drawn!==n){cap.drawn=n;cap.el.style.height=n+"px";cap.el.hidden=n<1}
+ cap.level=Math.min(9,cap.level+.13);const n=Math.round(cap.level);
+ if(cap.drawn!==n){cap.drawn=n;cap.el.style.height=(n+3)+"px";cap.el.dataset.stage=n<4?"a":n<7?"b":"c";cap.el.hidden=n<1}
 }
 function cleanFloor(x,r,mode,target=x){
  if(prefs.mode!=="snow"||!bank.length)return 0;
