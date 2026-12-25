@@ -52,6 +52,17 @@ function memos(work,notes,admin,edit,save,updateText,saveText){
 }
 function announce(root,lines){if(!Array.isArray(lines)||!lines.length)return;const b=node("div","mx-notice"),content=node("div"),head=node("strong",null,"MARINE OS · 본부 통신");content.append(head,node("p",null,lines[Math.floor(Math.random()*lines.length)]));b.append(content,button("×",()=>b.remove()));b.setAttribute("role","status");root.append(b);setTimeout(()=>{b.classList.add("mx-notice-away");setTimeout(()=>b.remove(),300)},4500)}
 function photo(file){return new Promise((resolve,reject)=>{if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>8*1024*1024){reject(Error("JPEG, PNG, WEBP 이미지 (8MB 이하)를 선택하세요."));return}const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{try{const scale=Math.min(1,320/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);const ctx=c.getContext("2d");ctx.fillStyle="#e8e7d9";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);const result=c.toDataURL("image/jpeg",.75);if(result.length>145000)throw Error("사진이 너무 큽니다.");resolve(result)}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("이미지를 읽을 수 없습니다."))};img.src=url})}
+const newsFillMaterials=[
+ {id:"brief",label:"해상 단신",title:"항구 정기 점검 완료",body:"중앙 항구의 선박 점검이 완료됐다. 주요 항로는 정상 운항 중이다."},
+ {id:"weather",label:"해상 기상 정보",title:"오늘의 해상 기상",body:"중앙 해역 · 구름 조금\n파고 낮음 / 북동풍\n항해 상태: 양호"},
+ {id:"economy",label:"경제 소식",title:"항구 거래량 회복",body:"정기 상선의 입항이 늘며 항구 시장의 물자 거래가 활기를 되찾고 있다."},
+ {id:"life",label:"생활 소식",title:"항구 시장 재개장",body:"부두 근처 상점가가 정비를 마쳤다. 주민과 선원들을 위한 새 휴게 공간도 마련됐다."},
+ {id:"ad",label:"신문 광고",title:"항구 앞 커피 상점",body:"야간 근무자의 든든한 동반자. 새벽에도 영업합니다."},
+ {id:"academy",label:"해군 사관학교 모집",title:"해군 사관학교 생도 모집",body:"바다의 평화와 정의를 지키는 새로운 시대의 주인공\n정의의 깃발 아래."}
+];
+const newsFillImage=id=>"/assets/images/marine-newspaper/fill-"+id+".png";
+const newspaperCleanup=new WeakMap();
+
 // An edition begins with the original lead; each public post unlocks one world story.
 function newsLayoutEntries(posts){
  const seen=new Set(),real=(Array.isArray(posts)?posts:[]).filter(p=>{
@@ -92,7 +103,9 @@ function assignNewsColumns(cards){
  for(const entry of normalized){const side=entry.column==="auto"?(height.left<=height.right?"left":"right"):entry.column;columns[side].push(entry);if(entry.column==="auto")height[side]+=measure(entry)}
  return columns;
 }
-function newspaper(root,posts,open,dateLabel,coverUrl,layout=[],editor=null){
+function newspaper(root,posts,open,dateLabel,coverUrl,layout=[],editor=null,fillLayout=[]){
+ newspaperCleanup.get(root)?.();
+ let stopFill=()=>{};newspaperCleanup.set(root,()=>stopFill());
  const pages=buildNewsPages(posts,layout);let page=0,gesture=null,swiping=false,suppressUntil=0,draggedStory="";
  const paper=node("article","mx-news mx-news-grouped mx-news-editorial mx-news-two-column"),nav=node("div","mx-news-nav mx-swipe-nav"),counter=node("span");
  counter.setAttribute("aria-live","polite");nav.append(node("span",null,"‹ 지면을 좌우로 밀어 넘기기 ›"),counter);root.replaceChildren(paper,nav);
@@ -106,12 +119,63 @@ function newspaper(root,posts,open,dateLabel,coverUrl,layout=[],editor=null){
   if(p.news?.summary){e.classList.add("has-summary");e.append(node("p","mx-news-summary",p.news.summary))}
   const link=button("전문 열람 ↗",()=>open(p));link.className="mx-news-read";e.append(link);return e;
  }
+ function fillTile(id,cardIds){
+  const material=newsFillMaterials.find(x=>x.id===id);
+  const box=node("section","mx-news-filler");box.dataset.fill=id;
+  const image=(key,alt)=>{const img=node("img","mx-fill-image");img.src=newsFillImage(key);img.alt=alt;img.draggable=false;return img};
+  if(material){
+   const img=image(id,material.label+" 삽화");
+   if(id==="academy"){box.classList.add("mx-fill-academy");box.append(node("h3",null,"정의를 향해, 드넓은 바다로!"),img,node("h3",null,material.title),node("p",null,material.body));}
+   else {const body=node("div","mx-fill-copy");body.append(node("small",null,material.label),node("h3",null,material.title),node("p",null,material.body));box.append(img,body);if(id==="ad")box.classList.add("mx-fill-ad");}
+   return box;
+  }
+  if(!id.startsWith("post:"))return null;
+  const p=posts.find(x=>String(x.id)===id.slice(5)&&x.is_public===true);
+  if(!p||cardIds.has(String(p.id)))return null;
+  const img=image("security","보안뉴스 삽화"),body=node("div","mx-fill-copy"),title=button(p.title,()=>open(p));title.className="mx-fill-post-title";
+  if(p.news?.cover_name&&coverUrl)Promise.resolve(coverUrl(p)).then(src=>{if(src&&img.isConnected){img.classList.add("mx-fill-photo");img.src=src;img.alt=p.title+" 대표 사진"}}).catch(()=>{});
+  body.append(node("small",null,"보안뉴스 · "+dateLabel(p.created_at)),title);
+  if(p.news?.summary)body.append(node("p",null,p.news.summary.slice(0,100)+(p.news.summary.length>100?"…":"")));
+  const link=button("전문 열람 ↗",()=>open(p));link.className="mx-news-read";body.append(link);box.append(img,body);return box;
+ }
+ function installFill(grid,cards){
+  const cols=[...grid.children],cardIds=new Set(cards.map(x=>x.id)),mode=col=>fillLayout.find(x=>x.page===page&&x.column===col.dataset.column)?.type||"auto";
+  for(const col of cols){const choice=mode(col);if(choice!=="auto"&&choice!=="none"){const tile=fillTile(choice,cardIds);if(tile)col.append(tile)}}
+  let raf=0,observer=null,disposed=false,last="";
+  const height=col=>{const children=[...col.children].filter(x=>!x.classList.contains("mx-news-drop-hint"));const gap=parseFloat(getComputedStyle(col).rowGap)||0;return children.reduce((sum,x)=>sum+x.offsetHeight,0)+Math.max(0,children.length-1)*gap};
+  const measure=()=>{
+   raf=0;if(disposed||!grid.isConnected)return;
+   if(!grid.offsetWidth)return;
+   const fingerprint=grid.offsetWidth+":"+cols.map(c=>[...c.children].filter(x=>!x.classList.contains("mx-auto-fill")).map(x=>x.offsetHeight).join(",")).join("|");
+   if(fingerprint===last)return;last=fingerprint;
+   grid.querySelectorAll(".mx-auto-fill").forEach(x=>x.remove());
+   const heights=cols.map(height),target=Math.max(...heights);
+   for(let i=0;i<cols.length;i++){
+    const col=cols[i];if(mode(col)!=="auto"||!cards.length||col.offsetWidth<100)continue;
+    const gap=parseFloat(getComputedStyle(col).rowGap)||0;
+    const available=target-height(col);
+    const candidates=available>=240?["academy","ad","weather","economy","life","brief"]:available>=110?["weather","economy","life","ad","brief"]:["brief"];
+    for(const id of candidates){
+     const remaining=target-height(col);if(remaining<48)break;
+     // Try the most substantial design first, but retain only blocks that fit the real space.
+     const tile=fillTile(id,cardIds);tile.classList.add("mx-auto-fill");col.append(tile);
+     if(tile.offsetHeight+gap>remaining+1)tile.remove();
+     if(col.querySelectorAll(".mx-auto-fill").length>=2)break;
+    }
+   }
+  };
+  const schedule=()=>{if(!disposed&&!raf)raf=requestAnimationFrame(measure)};
+  if(window.ResizeObserver){observer=new ResizeObserver(schedule);observer.observe(grid);for(const col of cols)for(const item of col.children)if(!item.classList.contains("mx-news-drop-hint"))observer.observe(item)}
+  grid.addEventListener("load",schedule,true);grid.addEventListener("error",schedule,true);document.fonts?.ready.then(schedule);schedule();
+  stopFill=()=>{disposed=true;observer?.disconnect();if(raf)cancelAnimationFrame(raf);grid.removeEventListener("load",schedule,true);grid.removeEventListener("error",schedule,true)};
+ }
  function draw(){
+  stopFill();stopFill=()=>{};
   const {lead,cards}=pages[page];paper.replaceChildren();
   const head=node("header","mx-masthead"),folio=node("div","mx-news-folio");
   folio.append(node("span",null,"종합 소식"),node("span",null,"제 "+String(page+1).padStart(2,"0")+" 지면"));head.append(folio,node("h1",null,"WORLD ECONOMY NEWS"));paper.append(head);
   if(lead){const el=imaginary(lead,true);el.classList.add("mx-news-wide");paper.append(el)}
-  if(cards.length){
+  if(cards.length||fillLayout.some(x=>x.page===page&&x.type!=="none"&&x.type!=="auto")){
    const grid=node("div","mx-newspaper-columns"),columns=assignNewsColumns(cards);
    for(const side of ["left","right"]){
     const col=node("section","mx-newspaper-column");col.dataset.column=side;
@@ -127,10 +191,10 @@ function newspaper(root,posts,open,dateLabel,coverUrl,layout=[],editor=null){
      if(editor){tile.draggable=true;tile.ondragstart=e=>{draggedStory=entry.id;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",entry.id);tile.classList.add("mx-news-being-dragged")};tile.ondragend=()=>{draggedStory="";tile.classList.remove("mx-news-being-dragged");grid.querySelectorAll(".mx-news-drop-target").forEach(x=>x.classList.remove("mx-news-drop-target"))}}
      tile.append(story);col.append(tile);
     }
-    if(editor&&!col.children.length)col.append(node("p","mx-news-drop-hint","여기에 기사 배치"));
+    
     grid.append(col);
    }
-   paper.append(grid);
+   paper.append(grid);installFill(grid,cards);
   }
   paper.append(node("div","mx-news-disclaimer","원작 사건을 바탕으로 재구성한 비공식 창작 신문입니다. 생활·경제·해군 기사의 세부 내용과 시점은 창작입니다."));
   counter.textContent=String(page+1).padStart(2,"0")+" / "+String(pages.length).padStart(2,"0");
@@ -244,5 +308,5 @@ function terminal(root,keywordDirectory,onEgg,identity){
   line(old,command,result,error,table);input.focus();
  };
 }
-window.MarineExtras={memos,announce,photo,newspaper,buildNewsPages,newsLayoutEntries,orderedNewsEntries,assignNewsColumns,cleanMail,mailbox,stats,terminal};
+window.MarineExtras={memos,announce,photo,newspaper,buildNewsPages,newsLayoutEntries,orderedNewsEntries,assignNewsColumns,newsFillMaterials,cleanMail,mailbox,stats,terminal};
 })();
