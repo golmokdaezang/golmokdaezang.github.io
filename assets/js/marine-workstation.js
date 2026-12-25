@@ -1297,6 +1297,7 @@ async function init(){
   if(window.MarineBoot)await window.MarineBoot.finish();else $("boot-screen").hidden=true;
   window.MarineAudio?.play("bootReady");
   window.MarineExtras?.announce($("desktop"),settings.announcements||["오늘도 정상적으로 출근하셨습니다."]);pendingRewards();checkScheduleMails();if(admin)showAttendance();
+  try{window.MarineWeather?.start($("work"))}catch(e){console.warn("배경 효과 시작 실패",e)}
   try{window.MarinePets?.start($("work"),settings.pets,admin)}catch(e){console.warn("캐릭터 모듈 시작 실패",e)}
  }catch(e){window.MarineAudio?.play("error");$("desktop").hidden=true;$("boot-status").textContent="시스템을 시작하지 못했습니다. "+e.message;$("retry").hidden=false;$("boot-screen").classList.add("boot-error")}
 }
