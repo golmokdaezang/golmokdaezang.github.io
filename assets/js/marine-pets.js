@@ -168,7 +168,9 @@ function spawnPaper(point,air=false){
  if(!layer||papers.size>=PAPER_LIMIT)return null;
  const el=elt("button","mp-paper");el.type="button";el.setAttribute("aria-label","구겨진 종이 · 드래그해서 대장님에게 주기");el.append(paperIcon());layer.append(el);
  const {w,h}=dims(),left=Math.random()<.5,now=performance.now();
- const p={id:++paperId,el,x:air?(left?-24:w+4):clamp((point?.x??w*.4)-12,0,w-24),y:air?Math.max(0,h-rnd(95,150)):Math.max(0,h-24),vx:air?(left?1:-1)*rnd(3,5):0,vy:air?-rnd(2,4):0,rot:0,moving:air};
+ const floorY=Math.max(0,h-24);
+ const p={id:++paperId,el,x:air?(left?-24:w+4):clamp((point?.x??w*.4)-12,0,w-24),y:air?floorY*.82:floorY,vx:0,vy:0,rot:0,moving:air,
+  arc:air?{left,elapsed:0,duration:rnd(1350,1750),reach:rnd(.65,.79),peak:rnd(.08,.16)}:null};
  papers.set(p.id,p);paperDraw(p);
  el.addEventListener("pointerdown",e=>beginPaper(e,p));el.addEventListener("click",e=>{if(e.detail===0&&!paperDrag){const target=[...pets.values()].find(eligiblePet);if(target)givePaper(target,p)}});
  nextPaper=now+rnd(45000,80000);return p;
@@ -181,7 +183,7 @@ function hitPet(x,y){
 }
 function beginPaper(e,p){
  if(e.button!==0||paperDrag||drag||searchGrab)return;e.preventDefault();e.stopPropagation();
- const origin={x:p.x,y:p.y};p.moving=false;p.vx=p.vy=0;paperDrag={p,id:e.pointerId,sx:e.clientX,sy:e.clientY,origin,moved:false};p.el.dataset.drag="true";
+ const origin={x:p.x,y:p.y};p.arc=null;p.moving=false;p.vx=p.vy=0;paperDrag={p,id:e.pointerId,sx:e.clientX,sy:e.clientY,origin,moved:false};p.el.dataset.drag="true";
  try{p.el.setPointerCapture(e.pointerId)}catch{}
  const move=e=>{if(paperDrag?.id!==e.pointerId)return;const d=paperDrag,dx=e.clientX-d.sx,dy=e.clientY-d.sy;if(Math.hypot(dx,dy)>4)d.moved=true;p.x=clamp(origin.x+dx,0,dims().w-24);p.y=clamp(origin.y+dy,0,dims().h-24);p.rot=0;paperDraw(p)};
  const end=(e,cancel=false)=>{
@@ -284,6 +286,20 @@ function tickProps(now,dt){
  else if(now>=nextPaper)nextPaper=now+10000;
  for(const p of papers.values()){
   if(paperDrag?.p===p)continue;const floorY=Math.max(0,h-24);
+  if(p.arc){
+   // Analytic screen-relative parabola: cross most of the desktop, peak near its top.
+   // Using the current dimensions also keeps the arc inside bounds after a resize.
+   const a=p.arc;a.elapsed+=Math.max(0,dt);
+   const u=clamp(a.elapsed/a.duration,0,1),span=Math.max(0,w-24);
+   const from=a.left?-24:w+4,to=span*(a.left?a.reach:1-a.reach);
+   const launchY=floorY*.82,apex=floorY*a.peak;
+   const rise=Math.sqrt(Math.max(0,launchY-apex)),fall=Math.sqrt(Math.max(0,floorY-apex));
+   const peakTime=rise+fall>0?rise/(rise+fall):.5;
+   p.x=from+(to-from)*u;p.y=apex+Math.pow((rise+fall)*(u-peakTime),2);
+   p.rot=(a.left?1:-1)*u*720;
+   if(u>=1){p.arc=null;p.y=floorY;p.entered=true;p.vx=(a.left?1:-1)*Math.min(3.1,Math.max(1,w*.004));p.vy=-3.2;p.rot=0}
+   paperDraw(p);continue;
+  }
   if(p.moving){
    p.vy+=step*.28;p.x+=p.vx*step;p.y+=p.vy*step;p.rot+=p.vx*step*2;
    if(p.y>=floorY){p.y=floorY;p.vy=Math.abs(p.vy)>1.2?-p.vy*.35:0;p.vx*=Math.pow(.8,step);if(Math.abs(p.vx)<.1&&!p.vy){p.moving=false;p.rot=0}}
