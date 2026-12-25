@@ -226,3 +226,480 @@
 .ws-trash-row>span:not(.ws-pixel){flex:1;overflow-wrap:anywhere}
 .ws-403{margin:24px;padding:24px;border:2px solid #9d7650;background:#eae1cc;color:#64482f;text-align:center}
 .ws-403 .ws-pixel{display:inline-block;width:48px;height:48px}
+
+/* Shared pixel emblem / desktop wallpaper. */
+#desktop #work-mark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:clamp(120px,23vw,264px);aspect-ratio:36/24;color:#c8d5cb;opacity:.22;z-index:0;pointer-events:none;user-select:none}
+#desktop #work-mark[hidden],#desktop .ws-emblem-preview[hidden]{display:none!important}
+#desktop #work-mark svg,#desktop .ws-personnel-emblem svg,#desktop .ws-emblem-preview svg{display:block;width:100%;height:100%;shape-rendering:crispEdges;image-rendering:pixelated}
+#desktop .ws-personnel-emblem{color:#b89c62;width:43px;height:29px}
+#desktop .ws-emblem-preview{display:grid;place-items:center;min-height:118px;background:#416975;border:1px solid #8ca39e;color:#b9cbc2}
+#desktop .ws-emblem-preview svg{width:108px;height:72px;opacity:.45}
+
+/* Compact system alert rather than a full document window. */
+#desktop .ws-403{margin:0;padding:0;border:1px solid #a4ada1;background:#e7e8dc;color:var(--ink);text-align:left;min-width:0}
+#desktop .ws-403-top{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#e5dbc0;border-bottom:1px solid #a69a79;color:#70573a}
+#desktop .ws-403-top .ws-pixel{width:34px;height:34px;flex:none}
+#desktop .ws-403-code{font:18px/1.15 "Pixel Operator Boot",monospace;letter-spacing:1px;overflow-wrap:anywhere}
+#desktop .ws-403-copy{padding:16px 15px 12px;display:grid;gap:8px}
+#desktop .ws-403-copy h2{font:700 15px/1.5 var(--pfont);margin:0}
+#desktop .ws-403-copy p{font:12px/1.65 var(--pfont);margin:0;word-break:keep-all;overflow-wrap:anywhere}
+#desktop .ws-403-document{border-top:1px solid #b1beb2;padding-top:9px;color:#62756c}
+#desktop .ws-403-foot{display:flex;justify-content:flex-end;padding:6px 14px 12px}
+#desktop .mw-content .ws-403-foot button{min-width:76px;border:1px solid #657e79;background:#d5ded1}
+@media(max-width:650px){#desktop #work-mark{width:min(46vw,190px);opacity:.16}#desktop .ws-403-copy{padding:12px}}
+
+/* The actual personnel card slides along the desktop edge without scaling. */
+#desktop .ws-card-drawer{--peek:13px;--slide:calc(100% - var(--peek));position:absolute;right:0;bottom:12px;width:min(345px,calc(100% - 15px));z-index:18;transform:translateX(var(--slide));transition:transform .25s cubic-bezier(.2,.75,.25,1);touch-action:pan-y}
+#desktop .ws-card-drawer.is-open{--slide:0px}
+#desktop .ws-card-drawer.is-dragging{transition:none;user-select:none}
+#desktop .ws-card-drawer .ws-personnel{position:relative;width:100%;max-width:none;margin:0;border:2px solid #2e454e;border-radius:0;box-shadow:-3px 3px 0 #243943a0,0 0 0 1px #9eaea4;cursor:grab;touch-action:pan-y;user-select:none;overflow:hidden}
+#desktop .ws-card-drawer.is-dragging .ws-personnel{cursor:grabbing}
+#desktop .ws-card-drawer .ws-personnel-head{padding:8px 12px}
+#desktop .ws-card-drawer .ws-personnel-body{padding:10px;gap:10px}
+#desktop .ws-card-drawer .ws-personnel-photo{max-height:128px}
+#desktop .ws-card-drawer .ws-personnel-info{padding-bottom:25px}
+#desktop .ws-card-drawer .ws-drawer-handle{position:absolute;z-index:2;inset:0 auto 0 0;width:var(--peek);border:0;border-radius:0;padding:0;background:transparent;box-shadow:none;cursor:grab;touch-action:pan-y}
+#desktop .ws-card-drawer:not(.is-open) .ws-personnel{box-shadow:-4px 3px 0 #263c46a0,0 0 0 1px #8daca8}
+#desktop .ws-card-drawer:not(.is-open) .ws-drawer-handle{border-left:2px solid #b0bca9;box-shadow:-1px 0 0 #233c48,inset 2px 0 0 #f0efdc40}
+#desktop .ws-card-drawer:not(.is-open) .ws-drawer-handle:hover{background:#d6d7c63b}
+#desktop .ws-card-drawer .ws-drawer-handle:focus-visible{outline:2px dashed #b89c62;outline-offset:-3px}
+#desktop .ws-drawer-controls{display:flex;justify-content:flex-end;padding:0 10px 8px}
+#desktop .ws-drawer-controls:empty{display:none}
+#desktop .ws-drawer-controls button{font:11px var(--pfont);background:#d5ded1;border:1px solid #8ca39e;border-radius:0;padding:4px 8px;color:var(--ink)}
+#desktop .mw-content:has(>.ws-403){padding:0;display:flex;flex-direction:column}
+#desktop .mw-content>.ws-403{margin:0;border:0;flex:1;display:flex;flex-direction:column}
+#desktop .ws-403-foot{margin-top:auto}
+#desktop .ws-trash-over{outline:2px dashed #b89c62!important;background:#d9c69c45!important}
+#desktop .ws-trash-row{flex-wrap:wrap}
+#desktop .mw-content button.ws-purge{color:#833f37;border-color:#a66d63;background:#e7d9cb}
+#desktop .ws-resume{padding:20px 23px;display:grid;gap:22px;line-height:1.75}
+#desktop .ws-resume section{border-bottom:1px solid #aebfb5;padding-bottom:20px;min-width:0}
+#desktop .ws-resume section:last-child{border-bottom:0;padding-bottom:0}
+#desktop .ws-resume h2,#desktop .ws-resume h3,#desktop .ws-resume p{margin:0 0 10px;overflow-wrap:anywhere;white-space:pre-wrap}
+#desktop .ws-resume h2{font-size:19px;margin-bottom:12px}
+#desktop .ws-resume h3{font-size:15px;margin-bottom:16px}
+#desktop .ws-resume p:last-child{margin-bottom:0}
+#desktop .ws-resume-entry{display:grid;gap:7px;border-left:2px solid #99aaa1;padding:8px 0 9px 13px;margin:0 0 18px;min-width:0}
+#desktop .ws-resume-entry:last-child{margin-bottom:0}
+#desktop .ws-resume-entry strong{font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+#desktop .ws-resume-entry p{margin:0;line-height:1.8}
+#desktop .ws-resume-entry a{justify-self:start;margin-top:3px;font-size:12px;color:#446d75;text-underline-offset:3px}
+#desktop .ws-resume-entry small{color:#657b75;font-size:11px;line-height:1.5}
+@media(max-width:650px){#desktop .ws-card-drawer{--peek:17px;bottom:8px;width:min(330px,calc(100% - 12px))}}
+@media(prefers-reduced-motion:reduce){#desktop .ws-card-drawer{transition:none}}
+#desktop #work-mark img,#desktop .ws-personnel-emblem img,#desktop .ws-emblem-preview img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+#desktop .ws-emblem-preview img{width:108px;height:72px;opacity:.55}
+#desktop .ws-card-drawer.is-open,#desktop .ws-card-drawer.is-dragging{z-index:8000}
+#desktop .ws-card-drawer .ws-personnel-info small{letter-spacing:1px}
+
+@media(max-width:650px){#desktop .ws-resume{padding:15px;gap:18px}#desktop .ws-resume-entry{padding-left:10px;margin-bottom:15px}}
+
+/* Phase one: formal CV, larger lined sticky note, selectable original insignia. */
+#desktop .ws-resume-form{background:#f0efe4;border:1px solid #a5afa4;margin:6px;padding:20px 16px;gap:20px}
+#desktop .ws-resume-form .ws-resume-heading{text-align:center;padding:4px 0 14px;border-bottom:1px solid #a5afa4}
+#desktop .ws-resume-heading h2{font-size:25px;letter-spacing:4px;font-weight:700}
+#desktop .ws-resume-heading small{font:12px "Pixel Operator Boot",monospace;letter-spacing:2px}
+#desktop .ws-resume-form section{border:0;padding:0;margin:0}
+#desktop .ws-resume-form h3{font-size:14px;margin:0 0 8px}
+#desktop .ws-resume-personal{display:grid;grid-template-columns:82px minmax(0,1fr);gap:9px;align-items:stretch}
+#desktop .ws-resume-photo{display:grid;place-items:center;background:#d0d8cf;border:1px solid #879b93;min-height:100%;overflow:hidden}
+#desktop .ws-resume-photo img{width:100%;height:100%;max-height:115px;object-fit:cover}
+#desktop .ws-resume-photo svg{width:70%;max-height:90px}
+#desktop .ws-resume-table{border-collapse:collapse;width:100%;table-layout:fixed;font:12px/1.65 var(--pfont);color:var(--ink)}
+#desktop .ws-resume-table th,#desktop .ws-resume-table td{border:1px solid #9aaba1;padding:7px 8px;vertical-align:top;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+#desktop .ws-resume-table th{background:#cdd7cb;font-weight:400}
+#desktop .ws-resume-two th{width:30%;vertical-align:middle}
+#desktop .ws-resume-activity-table th:first-child{width:27%}
+#desktop .ws-resume-detail{display:grid;gap:5px}
+#desktop .ws-resume-detail strong{font-weight:700;font-size:13px}
+#desktop .ws-resume-detail p{margin:0;line-height:1.65}
+#desktop .ws-resume-detail a{justify-self:start;color:#426b73;font-size:11px;text-underline-offset:3px}
+#desktop .ws-resume-form>section>p{padding:0 2px}
+
+#desktop #marine-memo-layer .mx-sticky{width:min(240px,80vw);height:178px;max-height:none;box-sizing:border-box;overflow:hidden;--memo-line:#c5ba95;--memo-margin:#b99183}
+#desktop #marine-memo-layer .mx-sticky[data-color=blue]{--memo-line:#a7bfc0;--memo-margin:#849da5}
+#desktop #marine-memo-layer .mx-sticky[data-color=green]{--memo-line:#b3c1a0;--memo-margin:#a3ad78}
+#desktop #marine-memo-layer .mx-sticky-head{padding:7px 10px;flex:none}
+#desktop #marine-memo-layer .mx-sticky-text{flex:1;min-height:0;line-height:22px;padding:3px 10px 6px 29px;background-image:linear-gradient(to right,transparent 20px,var(--memo-margin) 20px,var(--memo-margin) 21px,transparent 21px),repeating-linear-gradient(to bottom,transparent 0,transparent 21px,var(--memo-line) 21px,var(--memo-line) 22px);background-attachment:local;overflow:auto}
+#desktop #marine-memo-layer .mx-sticky-resize{position:absolute;right:0;bottom:0;width:14px;height:14px;padding:0;border:0;border-radius:0;box-shadow:none;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 0 48%,#867b5d 49% 56%,transparent 57% 69%,#867b5d 70% 77%,transparent 78%)}
+#desktop #marine-memo-layer .mx-sticky-resize:focus-visible{outline:1px dashed #655b43}
+@media(max-width:650px){#desktop .ws-resume-form{margin:2px;padding:14px 9px}#desktop .ws-resume-personal{grid-template-columns:61px minmax(0,1fr)}#desktop .ws-resume-table th,#desktop .ws-resume-table td{padding:5px 6px}}
+
+/* Verified merit feedback and administrator-only merit history. */
+#desktop .ws-merit-notice{position:absolute;top:48px;left:50%;transform:translateX(-50%);width:min(355px,calc(100% - 20px));background:#e4e6d9;color:#304752;border:2px solid #304752;box-shadow:4px 4px #263d4680;z-index:100001;pointer-events:none;animation:ws-merit-in .25s ease-out;padding-bottom:9px}
+#desktop .ws-merit-head{background:#bfcac0;border-bottom:1px solid #839a90;padding:6px 10px;font-size:12px}
+#desktop .ws-merit-body{display:flex;align-items:center;gap:10px;padding:10px}
+#desktop .ws-merit-copy{flex:1;display:grid;gap:4px}
+#desktop .ws-merit-copy small,#desktop .ws-merit-notice>small{color:#657a73;font-size:11px}
+#desktop .ws-merit-notice>small{display:block;text-align:right;margin:0 10px 4px}
+#desktop .ws-merit-points{color:#927a42;white-space:nowrap;font:20px "Pixel Operator Boot",monospace}
+#desktop .ws-merit-progress{height:6px;background:#c2cfc3;margin:0 10px}
+#desktop .ws-merit-progress i{display:block;height:100%;background:#a89560}
+#desktop .ws-merit-away{opacity:0;transform:translate(-50%,-25px);transition:transform .25s,opacity .25s}
+@keyframes ws-merit-in{from{transform:translate(-50%,-30px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+#desktop .ws-personnel-info .ws-merit-link{border:0;padding:0;background:transparent;color:#688279;box-shadow:none;text-align:left;font:12px "Pixel Operator Boot",monospace;letter-spacing:1px;cursor:pointer;justify-self:start;text-decoration:underline;text-underline-offset:3px}
+#desktop .ws-activity-tabs{display:flex;gap:5px;padding:0 0 10px;border-bottom:1px solid #9eafa4}
+#desktop .ws-activity-tabs button[aria-pressed=true]{background:#a9c0b4}
+#desktop .ws-activity-area{padding:8px 0}
+#desktop .ws-merit-record{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 5px;border-bottom:1px solid #aebfb5}
+#desktop .ws-merit-record>div{min-width:0;display:grid;gap:3px}
+#desktop .ws-merit-record p{margin:0;font-size:12px;color:#667c78;overflow-wrap:anywhere}
+#desktop .ws-merit-record small{color:#667c78;font-size:11px}
+@media(prefers-reduced-motion:reduce){#desktop .ws-merit-notice{animation:none}#desktop .ws-merit-away{transition:none}}
+#desktop .ws-calendar-arrow{border-radius:0!important;border:1px solid #718b84!important;background:#c7d3c8!important;color:#304752!important;box-shadow:1px 1px #839a90!important;padding:4px 8px!important;font:13px "Pixel Operator Boot",monospace!important}
+#desktop .ws-calendar-grid{gap:0;border:0}
+#desktop .ws-calendar-grid .ws-weekday{background:none;border:0}
+#desktop .ws-calendar-grid .ws-day{border:1px solid #b1beb3!important;border-radius:0!important;background:#e9ebe0!important;color:#304752;min-height:52px;padding:3px 2px!important;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2px;box-shadow:none!important;min-width:0}
+#desktop .ws-calendar-grid .ws-day.chosen,#desktop .ws-calendar-grid .ws-day.today{background:#c0d1cb!important;color:#304752!important}
+#desktop .ws-calendar-grid .ws-day.today{outline:1px solid #76958f;outline-offset:-2px}
+#desktop .ws-calendar-grid .ws-day.sunday{color:#9d6861}
+#desktop .ws-calendar-grid .ws-day.saturday{color:#527f91}
+#desktop .ws-calendar-grid .ws-day.empty{background:#dce1d5!important}
+#desktop .ws-calendar-grid .ws-day-number{align-self:flex-start;padding:1px 3px;font-size:12px}
+#desktop .ws-calendar-marks{display:grid;gap:2px;min-width:0}
+#desktop .ws-calendar-event{display:block;height:13px;line-height:13px;font-size:9px;color:#283e45;padding:0 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#desktop .ws-calendar-event.range-start{border-left:2px solid #536f70}
+#desktop .ws-calendar-event.range-end{border-right:2px solid #536f70}
+#desktop .ws-calendar-extra{font-size:9px;line-height:10px;color:#a1894f}
+#desktop .ws-calendar-widget .ws-day{min-height:34px}
+#desktop .ws-calendar-widget .ws-calendar-event{height:4px;padding:0}
+#desktop .ws-event-row{display:flex;align-items:flex-start;gap:5px}
+#desktop .ws-event-color{width:7px;height:17px;flex:none;margin-top:3px}
+#desktop .ws-event-copy{flex:1;display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+#desktop .ws-event-copy small{font-size:10px;color:#627970}
+#desktop .ws-event-copy p{margin:0}
+#desktop .ws-event-form label:has(input[type=checkbox]){display:flex;gap:5px;align-items:center}
+
+/* Local night shift — OS surfaces change, photographs and pixel art keep their colors. */
+#desktop #restoreDayMode[hidden]{display:none!important}
+#desktop #restoreDayMode{white-space:nowrap;min-width:28px}
+#desktop .ws-egg-sheet{background:var(--paper);color:var(--ink);border:2px solid var(--edge);box-shadow:3px 3px #203d4940;padding:18px;text-align:center;display:grid;gap:12px;justify-items:center}
+#desktop .ws-egg-sheet h2,#desktop .ws-egg-sheet p{margin:0}
+#desktop .ws-egg-sheet small{font:12px var(--pfont);opacity:.85}
+#desktop .ws-egg-stamp{display:block;width:max-content;padding:8px 20px;border:3px double #aa685e;color:#aa685e;font:700 30px var(--pfont);letter-spacing:4px;transform:rotate(-5deg);margin:6px 0}
+#desktop .ws-pay-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);padding:7px 0;text-align:left}
+#desktop .ws-pay-row strong{white-space:nowrap}
+#desktop .ws-pay-row:last-child{padding-bottom:0}
+#desktop[data-ui-mode="dark"]{--wall:#263b46;--ink:#dfe8e4;--paper:#273a43;--head:#344c56;--edge:#172a33;--fill:#567680;--line:#506972;color-scheme:dark}
+#desktop[data-ui-mode="dark"] #work{background:repeating-linear-gradient(0deg,#13252d18 0 1px,transparent 1px 4px),var(--wall)}
+#desktop[data-ui-mode="dark"] #systemHeader,#desktop[data-ui-mode="dark"] #taskbar,#desktop[data-ui-mode="dark"] .mw-titlebar,#desktop[data-ui-mode="dark"] .ws-widget-head{background:var(--head);color:var(--ink);border-color:var(--edge)}
+#desktop[data-ui-mode="dark"] .mw-window{--ui-background:var(--paper);--ui-surface:#30454e;--ui-text:var(--ink);--ui-muted:#b1c4c6;--ui-border:var(--line);--ui-hover:#435e67;background:var(--paper);color:var(--ink)}
+#desktop[data-ui-mode="dark"] :is(.mw-content,.ws-widget,.ws-file-explorer,.ws-file-grid,.ws-recycle-list,.ws-document,.ws-document-paper,.ws-browser-page,.ws-reader,.ws-list,.ws-newspaper,.ws-egg-sheet,.ws-activity-area,.ws-resume,.ws-form,.ws-calendar-detail,.ws-personnel-card,.ws-drawer,.ws-403){background:var(--paper);color:var(--ink);border-color:var(--line)}
+#desktop[data-ui-mode="dark"] :is(.ws-toolbar,.ws-file-toolbar,.ws-pathbar,.ws-window-foot,.ws-sidebar,.ws-browser-chrome,.ws-browser-tab,.ws-post,.ws-result,.ws-merit-head,.ws-merit-notice,.ws-event-form,.ws-mini-card,.ws-resume-entry,.ws-resume-activity-table,.ws-403-code,.ws-403-body,.ws-activity-tabs,.ws-personnel-info,.ws-personnel-head,.ws-personnel-body,.mx-settings-nav,.mx-settings-panel,.mx-mail,.mx-mail-body,.mx-mail-list,.mx-mail-view,.mx-stat-summary,.mx-stats,.mx-news,.mx-news-story,.mx-news-nav,.mx-missions-board){background:#30454e;color:var(--ink);border-color:var(--line)}
+#desktop[data-ui-mode="dark"] #taskbar button,#desktop[data-ui-mode="dark"] .mw-content button:not(.ws-post),#desktop[data-ui-mode="dark"] :is(.ws-calendar button,.ws-widget-head button,.ws-add-memo){background:#3a525c!important;color:var(--ink)!important;border-color:#607982!important;box-shadow:none}
+#desktop[data-ui-mode="dark"] #taskbar .mw-task.mw-active,#desktop[data-ui-mode="dark"] .mw-content button:hover,#desktop[data-ui-mode="dark"] .ws-calendar .ws-day.chosen,#desktop[data-ui-mode="dark"] .ws-file-grid .ws-file.selected,#desktop[data-ui-mode="dark"] .ws-file-grid .ws-file:hover,#desktop[data-ui-mode="dark"] .ws-post:hover{background:#516f79!important;color:#f4f7f2!important}
+#desktop[data-ui-mode="dark"] .mw-controls button{background:transparent!important;color:var(--ink)!important}
+#desktop[data-ui-mode="dark"] :is(input,textarea,select){background:#20323b!important;color:var(--ink)!important;border-color:#59737e!important}
+#desktop[data-ui-mode="dark"] :is(.ws-status,.ws-file-meta,.ws-result-url,.ws-meta,.ws-search-brand,.ws-search-wordmark,.ws-calendar-detail p,.ws-merit-record small,.ws-merit-record p,.ws-event-copy small,.ws-personnel-info small,.ws-personnel-info p,.mx-news-kicker,.mx-news-disclaimer,.ws-news-kicker,.ws-news-subtitle,.ws-news-story small){color:#b4c9c9!important}
+#desktop[data-ui-mode="dark"] :is(a,.ws-result-title,.ws-news-link,.ws-merit-link){color:#a8d2d8!important}
+#desktop[data-ui-mode="dark"] :is(.ws-calendar .sunday,.ws-calendar .sunday:not(.today)){color:#e1a69a!important}
+#desktop[data-ui-mode="dark"] :is(.ws-calendar .saturday,.ws-calendar .saturday:not(.today)){color:#abc9e0!important}
+#desktop[data-ui-mode="dark"] .ws-calendar-event{color:#21313a!important}
+#desktop[data-ui-mode="dark"] .ws-sticky{background-color:#514e3a;color:#ece2bd;border-color:#8a8059}
+#desktop[data-ui-mode="dark"] .ws-egg-stamp{color:#e1a398;border-color:#e1a398}
+#desktop[data-ui-mode="dark"] .mx-terminal{background:#182723;color:#dfe7d5}
+#desktop[data-ui-mode="dark"] .mx-terminal input{background:transparent!important;color:inherit!important}
+#desktop[data-ui-mode="dark"] #work-menu button:hover,#desktop[data-ui-mode="dark"] .ws-context button:hover{background:#435e67}
+#desktop[data-ui-mode="dark"] :is(.ws-resume-form,.ws-personnel,.ws-personnel-photo,.ws-resume-photo,.mm-paper,.mm-section,.mm-mission,.mm-form,.mm-head,.mx-mail-row.unread,.ws-403-copy){background:#30454e;color:var(--ink);border-color:var(--line)}
+#desktop[data-ui-mode="dark"] :is(.ws-resume-table th,.ws-drawer-controls button,.ws-calendar-grid .ws-day.empty){background:#3a525c!important;color:var(--ink);border-color:var(--line)}
+#desktop[data-ui-mode="dark"] :is(.ws-resume-entry small,.mx-news-story p,.mx-news-story small,.mx-news-folio,.mx-masthead small,.ws-path-sep){color:#b4c9c9!important}
+#desktop[data-ui-mode="dark"] .ws-file-grid .ws-file,#desktop[data-ui-mode="dark"] .ws-recycle-list .ws-file{background:transparent!important}
+#desktop[data-ui-mode="dark"] .ws-file-grid .ws-file:is(:hover,.selected),#desktop[data-ui-mode="dark"] .ws-recycle-list .ws-file:is(:hover,.selected){background:#435e67!important}
+#desktop[data-ui-mode="dark"] .ws-pathbar button,#desktop[data-ui-mode="dark"] .ws-calendar-detail .ws-date-record{background:transparent!important}
+#desktop[data-ui-mode="dark"] .ws-calendar-grid .ws-day.today{background:#516f79!important;color:#f4f7f2!important}
+
+/* Review and ink stamp, no change to actual leave applications. */
+#desktop .ws-leave-stage{width:100%;min-height:156px;display:grid;justify-items:center;align-content:center;gap:10px}
+#desktop .ws-leave-progress{width:min(220px,85%);height:10px;border:1px solid var(--line);background:var(--paper);overflow:hidden}
+#desktop .ws-leave-progress i{display:block;width:100%;height:100%;background:repeating-linear-gradient(90deg,#76928d 0 8px,transparent 8px 11px);transform-origin:left;animation:ws-leave-progress 1.4s steps(12,end) both}
+#desktop .ws-egg-stamp.ws-stamp-hidden{display:none}
+#desktop .ws-stamp-hit{animation:ws-stamp-hit .48s steps(5,end) both}
+#desktop .ws-leave-stage [hidden]{display:none!important}
+@keyframes ws-leave-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes ws-stamp-hit{0%{transform:translateY(-30px) rotate(-5deg) scale(1.85);opacity:0}60%{transform:translateY(1px) rotate(-5deg) scale(.94);opacity:1}100%{transform:rotate(-5deg) scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){#desktop .ws-leave-progress i,#desktop .ws-stamp-hit{animation:none}}
+
+/* Mail client: folders, chronological list, separate reading pane. */
+#desktop .mw-content:has(>.mx-mail-client){padding:0;display:flex;flex-direction:column}
+#desktop .mx-mail-client{display:grid;grid-template-columns:142px minmax(0,1fr);gap:0;flex:1;min-height:330px;align-items:stretch;background:var(--paper);color:var(--ink)}
+#desktop .mx-mail-client .mx-mail-sidebar{display:flex;flex-direction:column;gap:2px;background:#d1dad0;padding:10px 6px;border-right:1px solid var(--line)}
+#desktop .mx-mail-folder-heading{font-size:12px;margin:4px 9px 12px;font-weight:700}
+#desktop .mx-mail-client .mx-mail-folder{display:flex;align-items:center;gap:8px;width:100%;border:0!important;background:transparent!important;box-shadow:none;padding:10px 7px!important;text-align:left;border-radius:0!important;white-space:nowrap}
+#desktop .mx-folder-mark{width:17px;color:#657e79;text-align:center;font-family:monospace;font-size:16px}
+#desktop .mx-mail-folder b{margin-left:auto;font-weight:normal;font-size:11px}
+#desktop .mx-mail-client .mx-mail-folder[aria-current="true"]{background:#acbfb5!important;border-left:3px solid #597b82!important;padding-left:4px!important;font-weight:700}
+#desktop .mx-mail-client .mx-mail-folder:hover{background:#bccdc1!important}
+#desktop .mx-mail-client .mx-mail-leave{margin:14px 5px 5px;padding:8px!important;font-size:12px}
+#desktop .mx-mail-content{display:flex;flex-direction:column;min-width:0;min-height:0}
+#desktop .mx-mail-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-bottom:1px solid var(--line)}
+#desktop .mx-mail-top h2{font-size:15px;margin:0;white-space:nowrap}
+#desktop .mx-mail-top .mx-mail-search{font-size:12px;min-width:85px;width:55%;border-radius:0!important}
+#desktop .mx-mail-table{min-height:110px;max-height:220px;overflow:auto;background:#e9eee3;border-bottom:2px solid var(--line)}
+#desktop .mx-mail-list-head,#desktop .mx-mail-line{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:stretch;border-bottom:1px solid var(--line)}
+#desktop .mx-mail-list-head{grid-template-columns:30px minmax(68px,1fr) minmax(105px,2.3fr) 83px;background:#d4dfd3;position:sticky;top:0;z-index:1;font-size:11px;padding:6px 6px 6px 0}
+#desktop .mx-mail-client .mx-mail-star,#desktop .mx-mail-client .mx-mail-open{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;margin:0;padding:8px 0!important;text-align:left;color:var(--ink)!important}
+#desktop .mx-mail-client .mx-mail-star{color:#8b7841!important;font:17px/1.2 monospace!important;text-align:center}
+#desktop .mx-mail-client .mx-mail-open{display:grid;grid-template-columns:minmax(68px,1fr) minmax(105px,2.3fr) 83px;gap:0;align-items:center;padding-right:6px!important;font-size:12px}
+#desktop .mx-mail-open span,#desktop .mx-mail-open time{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#desktop .mx-mail-open time{font-size:10px;color:#667c77}
+#desktop .mx-mail-line.unread{background:#f7f5e8;font-weight:700}
+#desktop .mx-mail-line.selected{background:#b4c8bd}
+#desktop .mx-mail-line:hover{background:#ccdbd0}
+#desktop .mx-mail-reading{flex:1;min-height:180px;overflow:auto;padding:17px 18px;display:flex;flex-direction:column;background:#f1f1e8}
+#desktop .mx-mail-reading-head{display:block;border-bottom:1px solid var(--line);padding-bottom:12px}
+#desktop .mx-mail-reading-head h3{margin:0 0 10px;font-size:17px;line-height:1.5}
+#desktop .mx-mail-sender-info{display:flex;gap:12px;align-items:center;font-size:12px}
+#desktop .mx-mail-sender-info small{color:#627c76}
+#desktop .mx-mail-message{margin:16px 0 20px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+#desktop .mx-mail-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+#desktop .mx-mail-client .mx-mail-action{border:1px solid #8ea39b!important;border-radius:0!important;background:#d8e1d6!important;padding:5px 10px!important}
+#desktop .mx-mail-empty{padding:15px;color:#70867d;font-size:12px}
+#desktop .mx-mail-status{margin:0;padding:3px 10px;font-size:11px;border-top:1px solid var(--line)}
+#desktop[data-ui-mode="dark"] :is(.mx-mail-client .mx-mail-sidebar,.mx-mail-table,.mx-mail-reading,.mx-mail-list-head){background:#30454e;color:var(--ink);border-color:var(--line)}
+#desktop[data-ui-mode="dark"] .mx-mail-line{border-color:var(--line)}
+#desktop[data-ui-mode="dark"] .mx-mail-line:is(.selected,:hover,.unread){background:#435e67}
+#desktop[data-ui-mode="dark"] .mx-mail-client .mx-mail-folder[aria-current="true"]{background:#516f79!important}
+#desktop[data-ui-mode="dark"] .mx-mail-client :is(.mx-mail-star,.mx-mail-open,.mx-mail-folder){background:transparent!important}
+#desktop[data-ui-mode="dark"] .mx-mail-client .mx-mail-star{color:#e4d19a!important}
+#desktop[data-ui-mode="dark"] .mx-mail-client .mx-mail-action{background:#3a525c!important}
+#desktop[data-ui-mode="dark"] :is(.mx-mail-sender-info small,.mx-mail-open time,.mx-mail-empty,.mx-folder-mark){color:#b4c9c9}
+@media(max-width:600px){#desktop .mx-mail-client{grid-template-columns:92px minmax(0,1fr)}#desktop .mx-mail-folder{font-size:10px!important;gap:3px!important}#desktop .mx-folder-mark{width:12px}#desktop .mx-mail-list-head{grid-template-columns:22px 60px minmax(72px,1fr) 49px}#desktop .mx-mail-line{grid-template-columns:22px minmax(0,1fr)}#desktop .mx-mail-client .mx-mail-open{grid-template-columns:60px minmax(72px,1fr) 49px;font-size:10px}#desktop .mx-mail-open time{font-size:8px}#desktop .mx-mail-top{padding:8px;gap:4px}#desktop .mx-mail-reading{padding:12px 8px}}
+/* News columns are grouped, not alternating articles. */
+#desktop .mx-news-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:0 14px;margin-top:10px;align-items:start}
+#desktop .mx-news-column{min-width:0;border-top:2px solid var(--line);padding:8px 4px}
+#desktop .mx-news-column+.mx-news-column{border-left:1px solid var(--line);padding-left:12px}
+#desktop .mx-edition-head{font:700 14px var(--pfont);margin:0 0 12px;color:inherit}
+#desktop .mx-news-grouped .mx-real-story{background:transparent;border:0;border-bottom:1px solid var(--line);padding:8px 0 13px}
+#desktop .mx-news-grouped .mx-real-story button{background:transparent!important;border:0!important;text-align:left;padding:2px 0!important;white-space:normal;font-weight:700}
+
+/* Compact log instead of resume/timeline cards. */
+#desktop .ws-activity-log{padding:6px 12px 12px}
+#desktop .ws-activity-log h3{font:400 14px var(--pfont);margin:5px 0 8px}
+#desktop .ws-activity-log-row{display:grid;grid-template-columns:85px minmax(0,1fr) 55px;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:8px 2px;font:12px/1.45 var(--pfont);font-weight:400;min-width:0}
+#desktop .ws-activity-log-row time{font-size:11px;color:#657c77}
+#desktop .ws-activity-log-info{min-width:0;display:grid;gap:2px}
+#desktop .ws-activity-log-info span{font-weight:400;overflow-wrap:anywhere}
+#desktop .ws-activity-log-info small{font-size:11px;color:#657c77;overflow-wrap:anywhere}
+#desktop .ws-activity-log-points{font:12px var(--pfont);text-align:right;color:#687f77;white-space:nowrap}
+#desktop[data-ui-mode="dark"] :is(.ws-activity-log-row time,.ws-activity-log-info small,.ws-activity-log-points){color:#a9c1c1}
+@media(max-width:500px){#desktop .ws-activity-log-row{grid-template-columns:62px minmax(0,1fr) 43px;gap:5px}#desktop .ws-activity-log-row time{font-size:10px}}
+/* Compact one-day event marks; a period is still shown as a narrow colored band. */
+#desktop .ws-calendar-widget .ws-calendar-event.single-day{height:5px;width:5px;min-width:5px;justify-self:center;border:0;padding:0}
+#desktop .ws-calendar-widget .ws-calendar-event:not(.single-day){height:3px;border-left:0;border-right:0}
+#desktop .ws-calendar-widget .ws-calendar .ws-day .ws-calendar-marks{width:100%;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:3px;padding:1px 2px}
+#desktop .ws-calendar-widget .ws-calendar-event:not(.single-day){width:100%}
+#desktop .ws-calendar-widget .ws-calendar-extra{line-height:7px}
+/* Match Korean and Latin terminal glyph sizes. */
+#desktop .mx-terminal :is(.mx-terminal-command,.mx-terminal-prompt,.mx-terminal-typed,.mx-terminal-response,.mx-terminal-welcome,input,form button,.mx-input-prompt,.mx-terminal-help){font-size:13px!important;line-height:1.6!important}
+#desktop .mx-terminal .mx-terminal-heading strong{font-size:15px!important}
+#desktop .mx-terminal .mx-terminal-heading small{font-size:11px!important}
+#desktop .mx-terminal .mx-terminal-response{white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}
+#desktop .mx-terminal form input{padding:6px 8px!important}
+#desktop .mx-mail-message.mx-monthly-report{white-space:pre-wrap;line-height:1.8;font-size:12px;padding:13px 12px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+#desktop .ws-calendar-grid .ws-day{border-width:0 1px 1px 0!important}
+#desktop .ws-calendar-grid .ws-day:nth-child(7n+1){border-left-width:1px!important}
+#desktop .ws-calendar-grid .ws-day:nth-child(n+8):nth-child(-n+14){border-top-width:1px!important}
+
+/* C — concealed side-sliding communications hatch. */
+#desktop .ws-summon-hatch{--hatch-width:46px;position:absolute;right:clamp(12px,32%,325px);bottom:14px;width:calc(var(--hatch-width)*2 + 4px);height:48px;z-index:16;isolation:isolate;pointer-events:none}
+#desktop .ws-hatch-cavity{position:absolute;right:0;top:0;width:var(--hatch-width);height:48px;display:grid;place-items:center;box-sizing:border-box;background:#253941;border:2px solid #20343d;box-shadow:inset 2px 3px #172b33,0 2px #243b4580;pointer-events:auto}
+#desktop .ws-hatch-cavity:before{content:"";position:absolute;inset:4px;border:1px solid #71868a;pointer-events:none}
+#desktop .ws-hatch-lamp{position:absolute;right:6px;top:5px;width:4px;height:4px;background:#b9a36b}
+#desktop .ws-hatch-call{width:24px;height:23px;box-sizing:border-box;border:2px solid #573a3a;border-radius:0;background:#b65d52;color:#eee1d2;box-shadow:inset 2px 2px #e69f83,inset -2px -2px #884840,1px 2px #1d2f36;cursor:pointer;padding:0}
+#desktop .ws-hatch-call:before{content:"";display:block;width:8px;height:8px;border:2px solid #edc3a8;margin:auto}
+#desktop .ws-hatch-call:disabled{pointer-events:none}
+#desktop .ws-hatch-call:active,#desktop .ws-summon-hatch.is-calling .ws-hatch-call{transform:translateY(2px);box-shadow:inset 1px 1px #78403b,inset -2px -2px #d18170}
+#desktop .ws-summon-hatch.is-calling .ws-hatch-lamp{background:#e59a86;box-shadow:0 0 4px #e59a86}
+#desktop .ws-hatch-door{--hatch-slide:0px;position:absolute;right:0;top:0;width:var(--hatch-width);height:48px;box-sizing:border-box;display:grid;place-items:center;border:2px solid #314b56;border-radius:0;background:#617d85;box-shadow:inset 1px 1px #9aadb0,inset -2px -2px #435e67,2px 2px #283e4780;transform:translateX(var(--hatch-slide));transition:transform 280ms steps(9,end);cursor:grab;touch-action:none;padding:4px;pointer-events:auto}
+#desktop .ws-hatch-door-panel{display:block;position:absolute;inset:4px;border:1px solid #748b91;box-shadow:inset 1px 1px #4a6670;pointer-events:none}
+#desktop .ws-hatch-handle{display:block;position:absolute;right:5px;top:16px;width:6px;height:12px;background:#c7bc91;border:1px solid #686548;box-shadow:1px 1px #354952;pointer-events:none}
+#desktop .ws-hatch-door:hover{background:#6e8790}
+#desktop .ws-hatch-door:focus-visible,#desktop .ws-hatch-call:focus-visible{outline:2px dashed #d9c38c;outline-offset:2px}
+#desktop .ws-summon-hatch.is-open .ws-hatch-door{--hatch-slide:calc(-1 * var(--hatch-width))}
+#desktop .ws-summon-hatch.is-dragging .ws-hatch-door{transition:none;cursor:grabbing}
+#desktop[data-ui-mode="dark"] .ws-hatch-door{background:#3a535e;border-color:#203740;box-shadow:inset 1px 1px #738a90,inset -2px -2px #243d46,2px 2px #172b33}
+#desktop[data-ui-mode="dark"] .ws-hatch-door-panel{border-color:#59727a}
+@media(max-width:650px){#desktop .ws-summon-hatch{right:9px;bottom:auto;top:9px;--hatch-width:40px;height:44px}#desktop .ws-hatch-cavity,#desktop .ws-hatch-door{height:44px}}
+@media(prefers-reduced-motion:reduce){#desktop .ws-hatch-door{transition:none}}
+
+/* The communications panel blends into the desktop; only its handle is visible while shut. */
+#desktop .ws-summon-hatch:not(.is-open):not(.is-dragging):not(.is-closing) .ws-hatch-cavity{visibility:hidden}
+#desktop .ws-summon-hatch:not(.is-open):not(.is-dragging):not(.is-closing) .ws-hatch-door{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+#desktop .ws-summon-hatch:not(.is-open):not(.is-dragging):not(.is-closing) .ws-hatch-door-panel{visibility:hidden}
+#desktop .ws-summon-hatch:not(.is-open):not(.is-dragging):not(.is-closing) .ws-hatch-handle{right:5px;top:16px;width:6px;height:12px;box-shadow:1px 1px #354952}
+#desktop .ws-hatch-call{width:25px;height:25px;border-radius:50%!important;background:#c7544b;border:2px solid #6d3534;box-shadow:inset 2px 2px #e99478,inset -2px -2px #983c37,1px 2px #1e3036}
+#desktop .ws-hatch-call:before{width:8px;height:6px;border:0;border-radius:50%;background:#efae91;margin:2px 3px auto}
+#desktop .ws-hatch-call:active,#desktop .ws-summon-hatch.is-calling .ws-hatch-call{box-shadow:inset 2px 2px #91403a,inset -1px -1px #d97964}
+/* Preserve the original Latin terminal scale; only Korean glyphs get a smaller face. */
+@font-face{font-family:"Marine Terminal Korean";src:url("../fonts/Galmuri11.woff2") format("woff2");font-display:swap;size-adjust:72%;unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7AF,U+D7B0-D7FF}
+#desktop#desktop .mx-terminal,#desktop#desktop .mx-terminal :where(*){font-family:"Marine Pixel Latin","Marine Terminal Korean","Marine Pixel Korean",monospace!important}
+#desktop#desktop .mx-terminal :is(.mx-terminal-command,.mx-terminal-typed,.mx-terminal-response){font-size:19px!important;line-height:1.55!important}
+#desktop#desktop .mx-terminal .mx-terminal-prompt{font-size:18px!important}
+#desktop#desktop .mx-terminal :is(.mx-terminal-welcome,input){font-size:17px!important}
+#desktop#desktop .mx-terminal .mx-terminal-heading strong{font-size:19px!important}
+#desktop#desktop .mx-terminal .mx-terminal-heading small{font-size:11px!important}
+/* Security article uses the same editorial proportions as the adjacent sea-news article. */
+#desktop .mx-news.mx-news-grouped .mx-news-column .mx-real-story.mx-news-article{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;box-shadow:none;padding:0 0 12px;margin:0 0 12px}
+#desktop .mx-news.mx-news-grouped .mx-news-article>button:first-of-type{font:700 17px/1.4 var(--pfont)!important;color:inherit!important;text-align:left;background:none!important;padding:3px 0!important;width:100%;border:0!important}
+#desktop .mx-news-cover{display:block;width:100%;height:auto;aspect-ratio:5/3;object-fit:cover;object-position:center;border:1px solid #a49e86;margin:8px 0;background:var(--paper)}
+#desktop .mx-news-cover[hidden],#desktop .ws-news-document-cover[hidden]{display:none!important}
+#desktop .mx-news-article .mx-news-summary{font:12px/1.8 var(--pfont);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#desktop .mx-news.mx-news-grouped .mx-news-article button.mx-news-read{font:11px var(--pfont)!important;color:#527984!important;padding:4px 0!important;text-align:left;width:auto}
+#desktop[data-ui-mode="dark"] .mx-news.mx-news-grouped .mx-news-article button.mx-news-read{color:#b7d2d4!important}
+#desktop .ws-document-paper.ws-news-document{background:#eee9d6;border:1px solid #a5a58e;color:#3d4038;font-size:15px;line-height:1.85}
+#desktop .ws-news-document h1{border-top:3px double #8a8d78;padding-top:14px;font-size:clamp(24px,4vw,32px)}
+#desktop .ws-news-document-summary{font-weight:400;font-size:14px;border-bottom:1px solid #b5b29f;padding:5px 0 16px;margin:0 0 18px;white-space:pre-wrap}
+#desktop .ws-news-document-cover{display:block;width:100%;max-height:360px;object-fit:contain;border:1px solid #a5a58e;margin:0 0 20px}
+#desktop[data-ui-mode="dark"] .ws-document-paper.ws-news-document{background:#30454e;color:var(--ink);border-color:var(--line)}
+
+/* Newspaper: paper meets the window frame; photos retain their own aspect ratio. */
+#desktop .mw-content:has(>.mx-news.mx-news-grouped){padding:0!important;background:#eee8d6}
+#desktop .mw-content>.mx-news.mx-news-grouped{width:100%;min-width:0;box-sizing:border-box;margin:0;border:0;box-shadow:none;padding:17px 18px}
+#desktop .mw-content:has(>.mx-news.mx-news-grouped)>.mx-news-nav{padding:9px 18px}
+#desktop .mx-news.mx-news-grouped .mx-news-columns{grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:18px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);align-items:start}
+#desktop .mx-news.mx-news-grouped .mx-news-columns>.mx-news-column{min-width:0;padding:0;border:0}
+#desktop .mx-news.mx-news-grouped .mx-news-cover{display:block;box-sizing:border-box;width:100%;max-width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:contain;border:1px solid #a49e86;padding:2px;background:#405662;margin:8px 0}
+#desktop .ws-document:has(>.ws-news-document){background:#eee9d6}
+#desktop .ws-document-paper.ws-news-document{box-sizing:border-box;width:100%;max-width:none;margin:0;border:0;box-shadow:none;padding:clamp(16px,3vw,30px)}
+#desktop .ws-document-paper.ws-news-document .ws-news-document-cover{display:block;box-sizing:border-box;width:auto;max-width:100%;height:auto;max-height:min(480px,70vh);aspect-ratio:auto;object-fit:contain;border:1px solid #a49e86;padding:2px;background:#405662;margin:0 auto 20px}
+#desktop[data-ui-mode="dark"] .mw-content:has(>.mx-news.mx-news-grouped),#desktop[data-ui-mode="dark"] .ws-document:has(>.ws-news-document){background:#30454e}
+#desktop[data-ui-mode="dark"] .mw-content>.mx-news.mx-news-grouped{background:#30454e;color:var(--ink)}
+
+/* A discoverable, movable D-shaped lever. The installed door has no inset trim. */
+#desktop .ws-summon-hatch{width:var(--hatch-width);right:auto;bottom:auto}
+#desktop .ws-hatch-door{box-shadow:2px 2px #283e4780}
+#desktop .ws-hatch-door-panel{display:none}
+#desktop .ws-hatch-cavity:before{display:none}
+#desktop .ws-summon-hatch[data-open-side="right"].is-open .ws-hatch-door{--hatch-slide:var(--hatch-width)}
+#desktop .ws-pixel-lever{display:block;position:relative;box-sizing:border-box;width:19px;height:10px;flex:none;background:none;border:0;box-shadow:none;image-rendering:pixelated}
+#desktop .ws-pixel-lever:before{content:"";position:absolute;left:0;top:0;width:7px;height:10px;box-sizing:border-box;background:#c2b38b;border:2px solid #635c46}
+#desktop .ws-pixel-lever:after{content:"";position:absolute;left:4px;top:2px;width:15px;height:6px;box-sizing:border-box;background:linear-gradient(to bottom,#efe0b5 0 2px,#c4b58a 2px);border:1px solid #635c46;box-shadow:1px 1px #354952}
+#desktop .ws-hatch-door .ws-hatch-handle,#desktop .ws-summon-hatch:not(.is-open):not(.is-dragging):not(.is-closing) .ws-hatch-handle{left:50%;top:50%;right:auto;width:19px;height:10px;transform:translate(-50%,-50%);border:0;background:transparent;box-shadow:none;pointer-events:auto}
+#desktop .ws-summon-hatch:not(.is-open):not(.is-dragging):not(.is-closing) .ws-hatch-door{pointer-events:none}
+#desktop .ws-handle-result{display:grid;justify-items:start;gap:8px}
+#desktop .mw-content .ws-handle-pickup{display:grid;place-items:center;width:64px;height:48px;border:1px solid var(--line);border-radius:0;cursor:grab}
+#desktop .ws-handle-pickup .ws-pixel-lever{transform:scale(2);pointer-events:none}
+#desktop #work.ws-handle-placing,#desktop #work.ws-handle-placing :not(.mw-window):not(.mw-window *){cursor:crosshair!important}
+
+/* Newspaper editorial desk: variable-size articles, measured packing and page swipe. */
+#desktop .mx-news.mx-news-editorial{box-sizing:border-box;min-width:0;border:0;box-shadow:none;touch-action:pan-y;user-select:none;cursor:grab;transform:translateX(var(--mx-drag-x,0px));transition:transform .2s ease;overflow-wrap:anywhere}
+#desktop .mx-news.mx-news-editorial.mx-news-dragging{cursor:grabbing;transition:none;transform:translateX(var(--mx-drag-x,0px))}
+#desktop .mx-news.mx-news-editorial img{user-select:none;-webkit-user-drag:none}
+#desktop .mw-content:has(>.mx-news-editorial){overflow-x:hidden}
+#desktop .mx-editorial-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-items:start;border-top:1px solid var(--line);padding-top:10px}
+#desktop .mx-editorial-grid.mx-editorial-packed{grid-auto-rows:4px;row-gap:4px;grid-auto-flow:row dense}
+#desktop .mx-editorial-grid .mx-editorial-tile{min-width:0;align-self:start}
+#desktop .mx-editorial-tile[data-size="large"]{grid-column:1/-1}
+#desktop .mx-news.mx-news-editorial .mx-editorial-tile>.mx-news-story{box-sizing:border-box;min-width:0;margin:0;border:0;border-bottom:1px solid var(--line);background:transparent;box-shadow:none;padding:0 0 10px}
+#desktop .mx-news.mx-news-editorial .mx-news-cover{max-width:100%;height:auto;object-fit:contain;aspect-ratio:auto}
+#desktop .mx-news.mx-news-editorial .mx-news-cover[hidden]{display:none!important}
+#desktop .mx-news.mx-news-editorial .mx-story-wide:is(.has-cover,.mx-fiction){display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);column-gap:14px;align-items:start;align-content:start}
+#desktop .mx-news.mx-news-editorial .mx-story-wide:has(>.mx-news-cover[hidden]){display:block}
+#desktop .mx-story-wide>small,#desktop .mx-story-wide>h3,#desktop .mx-story-wide>button:first-of-type{grid-column:1/-1}
+#desktop .mx-story-wide>.mx-news-cover,#desktop .mx-story-wide>.mx-news-illustration{grid-column:1;grid-row:3/span 2;margin:6px 0 0;align-self:start}
+#desktop .mx-story-wide>p,#desktop .mx-story-wide>.mx-news-read{grid-column:2;align-self:start}
+#desktop .mx-story-wide>p{margin:6px 0 0}
+#desktop .mx-news.mx-news-editorial .mx-story-small:is(.mx-fiction,.has-cover){display:grid;grid-template-columns:minmax(0,37fr) minmax(0,63fr);column-gap:8px;align-items:start}
+#desktop .mx-story-small>small,#desktop .mx-story-small>h3,#desktop .mx-story-small>button:first-of-type{grid-column:1/-1}
+#desktop .mx-story-small>.mx-news-cover,#desktop .mx-story-small>.mx-news-illustration{grid-column:1;grid-row:3/span 2}
+#desktop .mx-story-small>p,#desktop .mx-story-small>.mx-news-read{grid-column:2}
+#desktop .mx-news.mx-news-editorial .mx-story-small>button:first-of-type{font-size:14px!important}
+#desktop .mx-news.mx-news-editorial .mx-story-wide>button:first-of-type{font-size:21px!important}
+#desktop .mx-swipe-nav{border-top:1px solid var(--line);gap:12px;justify-content:space-between;color:#75867f}
+#desktop .mx-news-editorial.mx-swipe-next{animation:mx-swipe-next .34s ease-out}
+#desktop .mx-news-editorial.mx-swipe-prev{animation:mx-swipe-prev .34s ease-out}
+@keyframes mx-swipe-next{0%{transform:perspective(900px) translateX(38px) rotateY(-13deg);opacity:.3}100%{transform:none;opacity:1}}
+@keyframes mx-swipe-prev{0%{transform:perspective(900px) translateX(-38px) rotateY(13deg);opacity:.3}100%{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){#desktop .mx-news-editorial{animation:none!important;transition:none!important}}
+@container (max-width:400px){
+ #desktop .mx-editorial-grid{grid-template-columns:minmax(0,1fr)}
+ #desktop .mx-news.mx-news-editorial .mx-story-wide:is(.has-cover,.mx-fiction){display:block}
+}
+#desktop .ws-news-edit-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#desktop .ws-news-editor{display:grid;grid-template-columns:minmax(210px,35%) minmax(0,1fr);gap:12px;align-items:start}
+#desktop .ws-news-edit-list{display:grid;gap:8px;min-width:0}
+#desktop .ws-news-edit-row{display:grid;gap:7px;padding:10px;border:1px solid var(--line);background:var(--paper);overflow-wrap:anywhere}
+#desktop .ws-news-edit-row>strong{cursor:grab}
+#desktop .ws-news-edit-row>small{font-size:11px;color:#7d928b}
+#desktop .ws-news-edit-actions{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+#desktop .ws-news-edit-actions label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#desktop .ws-news-edit-actions select{min-width:60px}
+#desktop .ws-news-preview{min-width:0;overflow:auto;border:1px solid var(--line);max-height:60vh;background:#eee8d6}
+#desktop .ws-news-preview>.mx-news{margin:0;padding:12px 12px;min-height:0}
+#desktop .ws-news-preview>.mx-swipe-nav{padding:8px 12px}
+#desktop[data-ui-mode="dark"] .ws-news-preview{background:#30454e}
+@media(max-width:650px){#desktop .ws-news-editor{grid-template-columns:minmax(0,1fr)}}
+#desktop #marine-memo-layer .mx-sticky[data-private="true"] .mx-sticky-head{font-size:12px;letter-spacing:.2px;border-bottom:1px solid #78949a}
+
+#desktop .mx-editorial-tile:not([data-size="large"])[data-column="left"]{grid-column:1}
+#desktop .mx-editorial-tile:not([data-size="large"])[data-column="right"]{grid-column:2}
+#desktop .mx-news.mx-news-editorial .mx-story-wide.mx-real-story:not(.has-summary){display:block}
+#desktop .mx-news.mx-news-editorial .mx-story-wide.mx-real-story:not(.has-summary) .mx-news-cover{width:auto;max-width:100%;max-height:360px;margin:8px auto;object-fit:contain}
+@container (max-width:400px){#desktop .mx-editorial-grid .mx-editorial-tile[data-column]{grid-column:1/-1}}
+
+/* Two independent editorial lanes, separated by a continuous newspaper rule. */
+#desktop .mx-news.mx-news-two-column .mx-newspaper-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:0;border-top:1px solid var(--line);padding-top:10px}
+#desktop .mx-news.mx-news-two-column .mx-newspaper-column{min-width:0;display:flex;flex-direction:column;gap:11px;padding:0 12px 0 0}
+#desktop .mx-news.mx-news-two-column .mx-newspaper-column+.mx-newspaper-column{border-left:1px solid #a8a38e;padding:0 0 0 12px}
+#desktop .mx-news.mx-news-two-column .mx-column-article{min-width:0;flex:0 0 auto}
+#desktop .mx-news.mx-news-two-column .mx-column-article>.mx-news-story{display:block;min-width:0;margin:0;padding:0 0 11px;background:transparent;border:0;border-bottom:1px solid var(--line);box-shadow:none}
+#desktop .mx-news.mx-news-two-column .mx-column-article .mx-news-cover{display:block;width:100%;height:auto;max-width:100%;max-height:none;aspect-ratio:auto;object-fit:contain;margin:8px 0}
+#desktop .mx-news.mx-news-two-column .mx-column-article .mx-news-cover[hidden]{display:none!important}
+#desktop .mx-news.mx-news-two-column .mx-column-article[data-size="large"] :is(h3,button:first-of-type){font-size:20px!important}
+#desktop .mx-news.mx-news-two-column .mx-column-article[data-size="small"] :is(h3,button:first-of-type){font-size:14px!important}
+#desktop .mx-news.mx-news-two-column .mx-column-article[data-size="small"] :is(.mx-news-cover,.mx-news-illustration){width:68%;max-width:100%;height:auto;margin:7px auto}
+#desktop .mx-news.mx-news-two-column .mx-column-article .mx-news-summary{margin:6px 0;white-space:pre-wrap}
+#desktop .mx-news.mx-news-two-column .mx-column-article .mx-news-read{margin-top:4px}
+#desktop .ws-news-preview .mx-column-article[draggable="true"]{cursor:grab}
+#desktop .ws-news-preview .mx-news-being-dragged{opacity:.55}
+#desktop .ws-news-preview .mx-news-drop-target{background:#aab7a32e;outline:1px dashed #7c9388}
+#desktop .ws-news-preview .mx-news-drop-hint{min-height:85px;display:grid;place-items:center;color:#70877f;border:1px dashed var(--line);font-size:11px;text-align:center}
+#desktop[data-ui-mode="dark"] .mx-news.mx-news-two-column .mx-newspaper-column+.mx-newspaper-column{border-color:var(--line)}
+@container (max-width:400px){
+ #desktop .mx-news.mx-news-two-column .mx-newspaper-column{padding-right:6px}
+ #desktop .mx-news.mx-news-two-column .mx-newspaper-column+.mx-newspaper-column{padding:0 0 0 6px}
+ #desktop .mx-news.mx-news-two-column .mx-column-article :is(h3,button:first-of-type){font-size:13px!important}
+ #desktop .mx-news.mx-news-two-column .mx-column-article p{font-size:11px}
+}
+
+/* Direct desktop memo editing: keep the original paper lines and drag/resize controls. */
+#desktop #marine-memo-layer textarea.mx-sticky-text{display:block;width:100%;box-sizing:border-box;margin:0;border:0;border-radius:0;outline:none;box-shadow:none;background-color:transparent;color:inherit;font:inherit;line-height:22px;resize:none;cursor:text;user-select:text;white-space:pre-wrap;overflow-wrap:anywhere}
+#desktop #marine-memo-layer textarea.mx-sticky-text:focus{box-shadow:inset 0 0 0 1px var(--memo-line)}
+#desktop #marine-memo-layer textarea.mx-sticky-text::placeholder{color:inherit;opacity:.55}
+#desktop #marine-memo-layer .mx-sticky-head{flex-wrap:wrap;gap:4px}
+#desktop #marine-memo-layer .mx-memo-actions{display:flex;align-items:center;gap:4px;flex:none}
+#desktop #marine-memo-layer .mx-memo-actions button:disabled{opacity:.65;cursor:default}
+#desktop[data-ui-mode="dark"] #marine-memo-layer textarea.mx-sticky-text{background-color:transparent!important;background-image:linear-gradient(to right,transparent 20px,var(--memo-margin) 20px,var(--memo-margin) 21px,transparent 21px),repeating-linear-gradient(to bottom,transparent 0,transparent 21px,var(--memo-line) 21px,var(--memo-line) 22px)!important;color:inherit!important}
+/* Secret door belongs to the desktop, beneath widgets, memo notes and the mission board. */
+#desktop .ws-summon-hatch{z-index:1}
+
+/* Fictional naval personnel discharge form. */
+#desktop .ws-discharge-form{display:flex;flex-direction:column;gap:12px}
+#desktop .ws-discharge-paper{box-sizing:border-box;margin:0 auto;width:100%;max-width:580px;padding:24px 27px;background:#f0eee2;color:#3d443d;border:1px solid #9d9e90;box-shadow:2px 3px #293c3830;font:13px/1.65 var(--bodyfont);overflow-wrap:anywhere}
+#desktop .ws-discharge-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+#desktop .ws-discharge-approval{display:grid;grid-template-columns:repeat(3,minmax(42px,65px));border:1px solid #737c70}
+#desktop .ws-discharge-cell{display:grid;grid-template-rows:22px 44px;text-align:center;min-width:0}
+#desktop .ws-discharge-cell+.ws-discharge-cell{border-left:1px solid #737c70}
+#desktop .ws-discharge-cell small{border-bottom:1px solid #737c70;white-space:nowrap;font-size:10px}
+#desktop .ws-discharge-stamp{align-self:center;justify-self:center;color:#a4574c;font:bold 13px var(--bodyfont);transform:rotate(-8deg);padding:3px;min-height:20px}
+#desktop .ws-discharge-stamp:not(:empty){border:2px double #a4574c}
+#desktop .ws-discharge-stamp.hit{animation:ws-discharge-hit .2s ease-out}
+@keyframes ws-discharge-hit{from{opacity:.2;transform:scale(1.7) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(-8deg)}}
+#desktop .ws-discharge-paper h1{text-align:center;font-size:25px;margin:24px 0 26px;letter-spacing:.14em;color:inherit}
+#desktop .ws-discharge-number{display:block;margin-bottom:8px;color:inherit}
+#desktop .ws-discharge-table{border:1px solid #81867b}
+#desktop .ws-discharge-row{display:grid;grid-template-columns:minmax(75px,105px) minmax(0,1fr);min-height:38px}
+#desktop .ws-discharge-row+.ws-discharge-row{border-top:1px solid #a2a79b}
+#desktop .ws-discharge-row>span{display:grid;place-items:center;padding:5px;background:#dfe1d5;border-right:1px solid #a2a79b;line-height:1.4}
+#desktop .ws-discharge-row>div{white-space:pre-wrap;padding:8px 10px;align-self:center;min-width:0}
+#desktop .ws-discharge-row input,#desktop .ws-discharge-row textarea{min-width:0;width:100%;box-sizing:border-box;background:transparent!important;color:#3d443d!important;border:0!important;outline-offset:-2px;font:inherit;padding:8px 10px}
+#desktop .ws-discharge-row textarea{min-height:95px;resize:vertical}
+#desktop .ws-discharge-declaration{text-align:center;margin:24px 0}
+#desktop .ws-discharge-address{text-align:center;margin:20px 0 5px;color:inherit}
+#desktop .ws-discharge-signline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+#desktop .ws-discharge-sign{width:min(160px,100%);height:48px;touch-action:none;background:#f7f5eb;border:1px solid #a2a79b;cursor:crosshair}
+#desktop .ws-discharge-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#desktop .ws-discharge-progress{text-align:center}
+#desktop .mx-mail-local{font-size:10px;padding:8px;opacity:.75}
+@media(max-width:520px){#desktop .ws-discharge-paper{padding:14px}#desktop .ws-discharge-paper h1{font-size:22px}#desktop .ws-discharge-row{grid-template-columns:78px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#desktop .ws-discharge-stamp.hit{animation:none}}

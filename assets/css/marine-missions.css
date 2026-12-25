@@ -1,8 +1,8 @@
-#marine-mission-board{position:absolute;top:0;left:65%;width:min(420px,55vw);max-height:calc(100% - 64px);z-index:15;transform:translate(-50%,-100%);color:#355661;font:13px/1.55 "Galmuri11 Boot",monospace;pointer-events:none}
-#marine-mission-board .mm-paper{pointer-events:auto;display:flex;flex-direction:column;max-height:inherit;background:#e5e1ce;border:2px solid #3d5b60;box-shadow:4px 5px #243d4655}
-#marine-mission-board .mm-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 13px;background:#bacbc0;border-bottom:2px solid #526b68}
+#marine-mission-board{position:absolute;top:0;left:65%;width:min(420px,55vw);max-height:none;z-index:15;transform:translate(-50%,-100%);color:#355661;font:13px/1.55 "Galmuri11 Boot",monospace;pointer-events:none}
+#marine-mission-board .mm-paper{pointer-events:auto;display:flex;flex-direction:column;box-sizing:border-box;max-height:var(--mm-paper-max-height, max(0px,calc(100dvh - 190px)));min-height:0;overflow:hidden;background:#e5e1ce;border:2px solid #3d5b60;box-shadow:4px 5px #243d4655}
+#marine-mission-board .mm-title{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 13px;background:#bacbc0;border-bottom:2px solid #526b68}
 #marine-mission-board .mm-title strong{font:20px "Pixel Operator Boot",monospace;letter-spacing:.5px}
-#marine-mission-board .mm-body{overflow:auto;padding:10px;min-height:0;max-height:calc(100vh - 190px)}
+#marine-mission-board .mm-body{flex:1 1 auto;overflow:auto;overscroll-behavior:contain;padding:10px;min-height:0;max-height:none}
 #marine-mission-board .mm-group{margin-bottom:10px;background:#dbdfcf;border:1px solid #adbaa9;padding:6px}
 #marine-mission-board .mm-main{background:#f1ebd8;padding:10px;border:2px solid #a69b7c}
 #marine-mission-board h3{font:700 13px "Galmuri11 Boot",monospace;margin:0 0 8px;color:#355661}
@@ -23,3 +23,8 @@
 #marine-mission-board .mm-rope.mm-grab svg{transform:none}
 @media(max-width:600px){#marine-mission-board{width:min(88vw,420px);left:50%}#marine-mission-board .mm-rope{left:68%}}
 @media(prefers-reduced-motion:reduce){#marine-mission-board{transition:none!important}}
+
+/* The board height always follows the paper, including while it is closed. */
+#marine-mission-board .mm-status{flex:0 0 auto}
+#marine-mission-board .mm-status:empty{display:none}
+#marine-mission-board:has(>.mm-rope[aria-expanded="false"]:not(.mm-grab))>.mm-paper{box-shadow:none}

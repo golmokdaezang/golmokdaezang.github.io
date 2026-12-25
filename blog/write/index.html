@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="/assets/css/marine-admin.css?v=2">
 <script defer src="/assets/js/marine-admin-theme.js?v=1"></script>
 <link rel="stylesheet" href="/assets/css/report-files.css">
+<link rel="stylesheet" href="/assets/css/marine-pixel-font.css?v=1">
+<link rel="icon" href="/assets/images/marine-os/marine-favicon-c.ico?v=2">
 <style>
 #editor .report-expanded{grid-template-columns:minmax(0,1fr)}
 #editor .report-expanded #content,#editor .report-expanded #preview{min-height:max(75vh, calc((100% - 2px) * 1.414));box-sizing:border-box}
@@ -17,6 +19,19 @@
 #folder-path{font-size:13px;color:var(--ab-muted);overflow-wrap:anywhere;margin:5px 0 10px}
 #book-fields{padding:10px 12px;border:1px solid var(--ab-border);background:var(--ab-bg);margin-bottom:14px}
 #book-fields label{margin-top:0}
+#merit-confirm{width:min(400px,calc(100% - 24px));padding:0;border:2px solid #304752;background:#e4e6d9;color:#304752;box-shadow:5px 5px #263b457d;border-radius:0;font-family:"Marine Pixel Korean","Galmuri11 Boot",monospace}
+#merit-confirm::backdrop{background:#253b4560}
+#merit-confirm header{padding:9px 13px;background:#becbc3;border-bottom:2px solid #304752;display:block;font-size:13px;font-weight:700;margin:0}
+#merit-confirm .merit-copy{padding:16px;line-height:1.75}
+#merit-confirm .merit-question{font-size:15px;font-weight:700;margin:0 0 5px;color:#304752}
+#merit-confirm .merit-amount{font-size:13px;color:#8c7446;margin:6px 0 0}
+#merit-confirm .merit-actions{display:flex;justify-content:flex-end;gap:8px;padding:0 14px 14px}
+#merit-confirm button{font:inherit;font-size:12px;border-radius:0;border:1px solid #8ca19a;background:#cbd6ca;color:#304752;min-width:72px;padding:6px 12px;box-shadow:none}
+#merit-confirm button[value=no]{background:#e3e5da}
+:root[data-admin-mode=dark] #merit-confirm{background:#273a43;color:#dfe8e4;border-color:#172a33}
+:root[data-admin-mode=dark] #merit-confirm header{background:#344c56;border-color:#172a33}
+:root[data-admin-mode=dark] #merit-confirm .merit-question{color:#dfe8e4}
+:root[data-admin-mode=dark] #merit-confirm button{color:#dfe8e4;background:#3a525c;border-color:#607982}
 </style>
 
 </head>
@@ -42,17 +57,31 @@
             </div>
             <div id="report-view-controls"><button type="button" id="report-expand" aria-expanded="false">⛶ 크게 보기</button><button type="button" id="report-write-tab" hidden>작성</button><button type="button" id="report-preview-tab" hidden>실시간 미리보기</button></div>
             <label>첨부파일</label><input id="report-files" type="file" multiple hidden style="display:none"><button type="button" id="report-drop">파일을 끌어다 놓거나 선택하세요 · 최대 20MB/파일</button><div id="report-list"></div><div class="actions" id="gallery-tools"><span>선택한 사진 배치 (선택 순서대로)</span><button type="button" data-gallery="slide">슬라이드</button><button type="button" data-gallery="collage">콜라주</button><button type="button" data-gallery="grid">그리드</button><button type="button" data-gallery="row">가로 나열</button></div>
+            <section id="news-fields" hidden style="margin:14px 0;padding:12px;border:1px solid var(--ab-border)">
+              <h2 style="font-size:16px;margin:0 0 10px">신문 기사 편집</h2>
+              <label for="news-summary">신문에 표시할 기사 요약</label>
+              <textarea id="news-summary" maxlength="1000" rows="4" placeholder="신문 지면에 표시할 요약을 직접 작성"></textarea>
+              <label for="news-cover">대표 사진 (이 문서의 첨부 사진)</label>
+              <select id="news-cover"><option value="">대표 사진 없음</option></select>
+              <img id="news-cover-preview" alt="선택한 대표 사진 미리보기" hidden style="max-width:100%;max-height:140px;object-fit:contain;margin-top:8px">
+              <p id="news-status" role="status"></p>
+            </section>
             <label><input type="checkbox" id="published"> 공개 문서 (선택하지 않으면 비공개)</label>
             <button type="submit">문서 저장</button>
             <a href="/blog/admin/">문서 관리</a>
         </form>
     </section>
 </main>
+<dialog id="merit-confirm" aria-labelledby="merit-confirm-title">
+ <header id="merit-confirm-title">공적 등록 확인</header>
+ <div class="merit-copy"><p class="merit-question">공로를 확인했습니다.</p><p>인사과에 공적 등록을 요청하시겠습니까?</p></div>
+ <form method="dialog" class="merit-actions"><button value="yes">예</button><button value="no" autofocus>아니오</button></form>
+</dialog>
 <script src="/assets/js/supabase-config.js?v=11"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.3.1/dist/purify.min.js"></script>
-<script src="/assets/js/report-files.js?v=20261203"></script>
+<script src="/assets/js/report-files.js?v=20261224-news"></script>
 <script>
 const $ = id => document.getElementById(id);
 const ADMIN_UID = '6e6288e5-3612-4d2f-8d8b-fb08007d86a9';
@@ -66,6 +95,25 @@ function element(tag, text) {
     const node = document.createElement(tag);
     node.textContent = text;
     return node;
+}
+function confirmMerit(wasNew){
+ const dialog=$('merit-confirm');
+ return new Promise(resolve=>{
+  if(typeof dialog.showModal!=="function"){resolve(window.confirm("공로를 확인했습니다. 인사과에 공적 등록을 요청하시겠습니까?"));return}
+  dialog.returnValue="no";
+  dialog.addEventListener("close",()=>resolve(dialog.returnValue==="yes"),{once:true});
+  dialog.showModal();
+ });
+}
+function deliverMerit(event){
+ try{
+  if(window.parent!==window&&window.parent.location.origin===location.origin&&typeof window.parent.MarineRewardConfirmed==="function"){
+   window.parent.MarineRewardConfirmed(event);return;
+  }
+  const key="marine-pending-reward-v1",pending=JSON.parse(sessionStorage.getItem(key)||"[]");
+  const entries=Array.isArray(pending)?pending:[];
+  sessionStorage.setItem(key,JSON.stringify([...entries,event].slice(-20)));
+ }catch{}
 }
 let books = [];
 let busy = false;
@@ -108,6 +156,15 @@ function preview() {
     files.preview(root);
 }
 const files = ReportFiles.editor(client,$('content'),preview,()=>editing,status);
+const isSecurityFolder=slug=>{const names=new Set(["보안뉴스","보안소식","정보보안뉴스","정보보안소식","securitynews","cybersecuritynews"]);const norm=x=>String(x||"").toLowerCase().replace(/[\s_-]+/g,"");const seen=new Set();while(slug&&!seen.has(slug)){seen.add(slug);const b=books.find(x=>x.slug===slug);if(!b)return false;if(names.has(norm(b.name))||names.has(norm(b.slug)))return true;slug=b.parent_slug}return false};
+let newsAvailable=null,newsCoverSelection="";
+async function probeNews(){try{const r=await client.from("marine_news_article_v1").select("post_id,summary,cover_name").limit(1);if(r.error)throw r.error;newsAvailable=true}catch{newsAvailable=false}return newsAvailable}
+async function refreshCoverPreview(){const name=$("news-cover").value,im=$("news-cover-preview");im.hidden=true;im.removeAttribute("src");if(!name)return;try{const src=await files.imageUrl(name);if(name===$("news-cover").value&&src){im.src=src;im.hidden=false}}catch{}}
+function refreshCoverOptions(){const sel=$("news-cover"),old=newsCoverSelection||sel.value;sel.replaceChildren();const none=element("option","대표 사진 없음");none.value="";sel.append(none);for(const f of files.images()){const o=element("option",f.label);o.value=f.name;sel.append(o)}sel.value=[...sel.options].some(o=>o.value===old)?old:"";newsCoverSelection=sel.value;refreshCoverPreview()}
+function refreshNewsFields(){const visible=isSecurityFolder($("book").value);$("news-fields").hidden=!visible;if(visible){$("news-status").textContent=newsAvailable===false?"신문 설정 SQL을 먼저 실행하세요. 기존 문서 저장은 가능합니다.":"공개 문서로 저장하면 선택한 요약과 사진이 신문에 표시됩니다."}}
+$("news-cover").onchange=()=>{newsCoverSelection=$("news-cover").value;refreshCoverPreview()};
+document.addEventListener("marine:attachment-list-changed",refreshCoverOptions);
+
 $('content').addEventListener('input', preview);
 for(const b of document.querySelectorAll('[data-gallery]')) b.onclick=()=>files.group(b.dataset.gallery);
 const importBox=document.createElement('details');importBox.innerHTML='<summary>네이버 블로그 글 가져오기</summary><p>원본 글을 복사한 뒤 아래 영역에 붙여넣으세요. 사진은 원본 파일을 첨부하는 것을 권장합니다.</p><div id="naver-paste" contenteditable="true" style="min-height:100px;border:1px solid #888;padding:12px" role="textbox" aria-label="블로그 본문 붙여넣기"></div><button type="button" id="naver-convert">Markdown으로 삽입</button>';$('toolbar').before(importBox);
@@ -144,11 +201,11 @@ function showPath(){
     $('folder-path').textContent='기록보관소'+(path?' / '+path:' / '+(editing && !$('book').required?'미분류':'폴더 선택'));
 }
 function currentSnapshot(){
-    return JSON.stringify([$('title').value,$('content').value,$('book').value,$('published').checked,$('report-list').textContent,$('naver-paste').textContent]);
+    return JSON.stringify([$('title').value,$('content').value,$('book').value,$('published').checked,$('report-list').textContent,$('naver-paste').textContent,$('news-summary').value,$('news-cover').value]);
 }
 window.MarineEditorIsDirty=()=>loaded&&currentSnapshot()!==baseline;
 window.MarineEditorIsBusy=()=>busy;
-$('book').onchange=showPath;
+$('book').onchange=()=>{showPath();refreshNewsFields()};
 $('open-folder').onclick=()=>{
     try{
         if(window.parent!==window && typeof window.parent.MarineOpenSavedFolder==="function"){
@@ -158,6 +215,7 @@ $('open-folder').onclick=()=>{
     location.href='/';
 };
 async function setup() {
+    await probeNews();
     const empty=element('option','폴더를 선택하세요');empty.value='';$('book').append(empty);
     for (const book of books) {
         const option = element('option', folderLabel(book.slug)||book.name);
@@ -175,6 +233,7 @@ async function setup() {
         $('content').value=body?.content??'';
         $('published').checked=post.is_public;
         await files.load(editing);
+        if(newsAvailable){const meta=await client.from("marine_news_article_v1").select("summary,cover_name").eq("post_id",editing).maybeSingle();if(!meta.error&&meta.data){$("news-summary").value=meta.data.summary||"";newsCoverSelection=meta.data.cover_name||"";refreshCoverOptions()}}
         document.querySelector('h1').textContent='문서 수정';
     } else {
         const requested=params.get('folder');
@@ -182,7 +241,7 @@ async function setup() {
     }
     if(!editing&&!books.length){status('기록보관소에서 먼저 폴더를 생성하세요.');$('editor').querySelector('[type=submit]').disabled=true}
     $('editor').hidden=false;
-    showPath();preview();baseline=currentSnapshot();loaded=true;
+    showPath();refreshNewsFields();preview();baseline=currentSnapshot();loaded=true;
 }
 $('editor').onsubmit = e => {
     e.preventDefault();
@@ -199,6 +258,9 @@ $('editor').onsubmit = e => {
         // Legacy unfiled documents can still be edited without migrating them. Choosing a folder explicitly moves the document.
         const data={title,is_public:false,updated_at:new Date().toISOString(),...(folder&&(!legacy||folder!==legacy.book_key)?{book_key:folder,island_key:null,island_summary:'',island_tag:''}:legacy||{})};
         const content = $('content').value;
+        const newsFolder=isSecurityFolder(folder),summary=$("news-summary").value.trim(),cover=$("news-cover").value;
+        if(newsFolder&&(summary||cover)&&!await probeNews())throw Error("기사 요약과 대표 사진을 저장하려면 신문 설정 SQL을 먼저 실행하세요.");
+        if(newsFolder&&cover&&!files.images().some(x=>x.name===cover))throw Error("대표 사진을 다시 선택하세요.");
         files.lock(true);
         try {
         if (editing) {
@@ -210,23 +272,27 @@ $('editor').onsubmit = e => {
         }
         await files.save(editing);
         check(await client.from('post_contents').upsert({post_id: editing, content}));
+        if(newsFolder&&newsAvailable)check(await client.from("marine_news_article_v1").upsert({post_id:editing,summary,cover_name:cover||null},{onConflict:"post_id"}));
         await files.cleanup(editing);
         if (publish) check(await client.from('posts').update({is_public: true}).eq('id', editing).is('archive_deleted_at',null).select('id').single());
         const saved = check(await client.from('posts').select('updated_at').eq('id',editing).single());
-        const reward = await client.rpc('marine_record_post', {p_post_id:editing,p_new:wasNew,p_saved_at:saved.updated_at});
-        if(reward.error){ alert('게시글 저장 완료. 공적 점수 반영 실패: '+reward.error.message); }
-        // Visual-only reaction; no extra points, writes or private post data.
-        try {
-            if (window.parent !== window && window.parent.location.origin === location.origin) {
-                window.parent.dispatchEvent(new window.parent.CustomEvent('marine:activity', {detail:{kind:'report'}}));
-            } else {
-                sessionStorage.setItem('marine-pet-report-pending', '1');
-            }
-        } catch (_) {}
+        // The document is already stored. No merit RPC or merit notification unless explicitly confirmed.
+        let resultMessage='문서 저장 완료 · 공적 미등록';
+        if(await confirmMerit(wasNew)){
+         try{
+          const reward=check(await client.rpc('marine_record_post',{p_post_id:editing,p_new:wasNew,p_saved_at:saved.updated_at}));
+          if(reward?.success===true&&Number(reward.points)>0&&!reward.duplicate){
+           deliverMerit({postId:editing,savedAt:saved.updated_at,points:Number(reward.points),isNew:wasNew,title});
+           resultMessage='문서 저장 완료 · 공적 +'+reward.points+'P';
+           try{if(window.parent!==window&&window.parent.location.origin===location.origin)window.parent.dispatchEvent(new window.parent.CustomEvent('marine:activity',{detail:{kind:'report'}}));else sessionStorage.setItem('marine-pet-report-pending','1')}catch{}
+          }else if(reward?.duplicate)resultMessage='문서 저장 완료 · 이미 등록한 공적입니다.';
+          else resultMessage='문서 저장 완료 · 지급된 점수 없음';
+         }catch(e){resultMessage='문서 저장 완료 · 공적 등록 실패: '+e.message}
+        }
         legacy={book_key:data.book_key,island_key:data.island_key,island_summary:data.island_summary,island_tag:data.island_tag};
         savedFolder=folder;baseline=currentSnapshot();$('open-folder').hidden=false;
         $('back-records').hidden=false;document.querySelector('h1').textContent='문서 수정';
-        status('문서 저장 완료');
+        status(resultMessage);
         try { if(window.parent!==window&&window.parent.location.origin===location.origin)
             window.parent.dispatchEvent(new window.parent.CustomEvent('marine:records-changed'));
         } catch (_) {}

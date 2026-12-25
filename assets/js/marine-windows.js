@@ -840,7 +840,11 @@
             }
             app.window.remove();
 
-            app.task.remove();
+            if(app.pinnedTask){
+                app.task.classList.remove("mw-active","mw-task");
+                app.task.onclick=app.onPinnedClose;
+                app.task.removeAttribute("data-app-open");
+            }else app.task.remove();
 
             windows.delete(id);
 
@@ -1332,7 +1336,7 @@
 
         );
 
-        const task = node(
+        const task = options.pinnedTask || node(
 
             "button",
 
@@ -1344,6 +1348,7 @@
 
 
         task.type="button";
+        if(options.pinnedTask){task.classList.add("mw-task");task.setAttribute("data-app-open","true")}
         task.title=options.title||id;
         task.setAttribute("aria-label",options.title||id);
         if(options.taskIcon){task.replaceChildren(options.taskIcon);task.classList.add("ws-task-icon")}
@@ -1359,6 +1364,8 @@
             title,
 
             task,
+            pinnedTask:Boolean(options.pinnedTask),
+            onPinnedClose:options.onPinnedClose,
 
             maxButton,
 
@@ -1389,7 +1396,7 @@
         win.addEventListener("animationend", () => win.classList.remove("mw-opening"), { once: true });
         desktop.append(win);
 
-        taskbar.append(task);
+        if(!options.pinnedTask)taskbar.append(task);
 
         windows.set(id, app);
 

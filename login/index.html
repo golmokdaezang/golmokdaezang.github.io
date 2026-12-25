@@ -4,14 +4,32 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>관리자 로그인 | MARINE OS</title>
-<link rel="icon" href="/assets/images/favicon.png">
+<link rel="icon" href="/assets/images/marine-os/marine-favicon-c.ico?v=2">
 <link rel="stylesheet" href="/assets/css/marine-renewal.css?v=2">
+<link rel="stylesheet" href="/assets/css/marine-pixel-font.css?v=1">
+<style>
+body.marine-login{background:repeating-linear-gradient(0deg,#253d450b 0 1px,transparent 1px 4px),#4b6570;color:#304752;font-family:"Marine Pixel Korean",monospace;min-height:100vh}
+body.marine-login .login-card{width:min(390px,calc(100% - 28px));background:#e5e6da;border:2px solid #304752;border-radius:0;box-shadow:5px 5px #263d468c}
+body.marine-login .login-title{background:#becbc3;color:#304752;border-bottom:2px solid #304752;padding:9px 13px;border-radius:0;font:13px "Marine Pixel Korean",monospace}
+body.marine-login .login-title img{image-rendering:pixelated;width:18px;height:18px}
+body.marine-login .login-body{padding:19px 20px 17px}
+body.marine-login .login-body h1{font:22px "Marine Pixel Latin","Marine Pixel Korean",monospace;margin:0 0 5px;color:#304752}
+body.marine-login .subtitle{color:#687b74;font-size:12px;margin:0 0 20px}
+body.marine-login .field label{font:12px "Marine Pixel Korean",monospace;color:#304752;margin-bottom:5px}
+body.marine-login .field input{border:1px solid #8da49a;border-radius:0;background:#f1f1e7;color:#304752;box-shadow:none;font:13px "Marine Pixel Korean",monospace}
+body.marine-login .field input:focus{outline:1px solid #577c80}
+body.marine-login #loginButton{background:#c1cec3;color:#304752;border:1px solid #819a91;border-radius:0;box-shadow:2px 2px #a6b4a9;font:13px "Marine Pixel Korean",monospace}
+body.marine-login #loginButton:hover{background:#adc2b7}
+body.marine-login .message{color:#9a534c;font-size:12px}
+body.marine-login .message.success{color:#547e66}
+body.marine-login .back{font-size:12px;color:#4b7478}
+</style>
 </head>
 <body class="marine-login">
 <main class="login-card">
-  <header class="login-title"><img src="/assets/images/marine-os/lock.png" alt=""> MARINE OS / 관리자 인증</header>
+  <header class="login-title"><img src="/assets/images/marine-os/lock.png" alt=""> 관리자 인증</header>
   <div class="login-body">
-    <h1>관리자 로그인</h1>
+    <h1>MARINE OS</h1>
     <p class="subtitle">해군본부 중앙 기록국</p>
     <form id="loginForm">
       <div class="field"><label for="email">이메일</label><input type="email" id="email" autocomplete="username" placeholder="이메일 입력" required></div>

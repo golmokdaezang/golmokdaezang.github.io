@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MARINE OS | 골목대장의 기록보관소</title>
-<link rel="icon" href="/assets/images/favicon.png">
 <style>
 
         :root {
@@ -379,15 +378,16 @@
         }
 
     </style>
+<link rel="icon" href="/assets/images/marine-os/marine-favicon-c.ico?v=2" sizes="16x16 32x32">
 <link rel="stylesheet" href="/assets/css/marine-ui.css">
 <link rel="stylesheet" href="/assets/css/marine-renewal.css?v=3">
 <link rel="preload" href="/assets/fonts/PixelOperator.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/assets/fonts/Galmuri11.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/css/marine-boot.css?v=7">
 <link rel="stylesheet" href="/assets/css/report-files.css">
-<link rel="stylesheet" href="/assets/css/marine-workstation.css?v=4">
+<link rel="stylesheet" href="/assets/css/marine-workstation.css?v=26">
 <link rel="stylesheet" href="/assets/css/marine-pets.css?v=5">
-<link rel="stylesheet" href="/assets/css/marine-missions.css?v=1">
+<link rel="stylesheet" href="/assets/css/marine-missions.css?v=2">
 <link rel="stylesheet" href="/assets/css/marine-extras.css?v=6">
 <link rel="stylesheet" href="/assets/css/marine-pixel-font.css?v=1">
 </head>
@@ -418,13 +418,14 @@
     <div class="spacer"></div>
     <div id="systemIdentity"><div id="commanderTop">공개 열람</div><div id="rankTop" class="small">개인 블로그</div></div>
   </header>
-  <main id="work" aria-label="MARINE OS 바탕화면"><div id="work-grid" aria-label="바탕화면 아이콘"></div><aside id="work-widgets"></aside><div id="work-menu" hidden></div></main>
+  <main id="work" aria-label="MARINE OS 바탕화면"><div id="work-mark" aria-hidden="true" hidden></div><div id="work-grid" aria-label="바탕화면 아이콘"></div><aside id="work-widgets"></aside><div id="work-menu" hidden></div></main>
   <footer id="taskbar">
     <button id="startMenu" aria-expanded="false">▦ 시작</button>
-    <button id="home" title="열린 창 최소화">바탕화면</button>
-    <button id="archiveButton">기록 열람</button>
+    <button id="archiveButton" type="button" title="기록보관소">기록보관소</button>
+    <button id="terminalButton" type="button" title="터미널">터미널</button>
     <div id="tasks" aria-label="실행 중인 프로그램"></div>
     <button id="closeAll" type="button" title="모든 창 닫기">모든 창 닫기</button>
+    <button id="restoreDayMode" type="button" title="주간 모드로 되돌리기" hidden>☀ 주간 모드</button>
     <span id="clock" aria-label="현재 시간"></span>
     <button id="loginButton">관리자 로그인</button>
     <button id="exit" hidden>로그아웃</button>
@@ -434,12 +435,12 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.3.1/dist/purify.min.js"></script>
-<script src="/assets/js/marine-windows.js?v=4"></script>
-<script src="/assets/js/report-files.js?v=20261203"></script>
+<script src="/assets/js/marine-windows.js?v=5"></script>
+<script src="/assets/js/report-files.js?v=20261224-news"></script>
 <script src="/assets/js/marine-pets.js?v=7"></script>
-<script src="/assets/js/marine-missions.js?v=1"></script>
+<script src="/assets/js/marine-missions.js?v=2"></script>
 <script src="/assets/js/marine-newspaper-data.js?v=1"></script>
-<script src="/assets/js/marine-extras.js?v=5"></script>
-<script src="/assets/js/marine-workstation.js?v=9"></script>
+<script src="/assets/js/marine-extras.js?v=16"></script>
+<script src="/assets/js/marine-workstation.js?v=26"></script>
 </body>
 </html>
