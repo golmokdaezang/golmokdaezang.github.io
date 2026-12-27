@@ -40,3 +40,18 @@
 #marine-mission-board .mm-date-status:empty{display:none}
 #marine-mission-board .mm-date-editor button:disabled,#marine-mission-board .mm-date-editor input:disabled{opacity:.55;cursor:wait}
 #marine-mission-board .mm-date-editor button:focus-visible,#marine-mission-board .mm-date-toggle:focus-visible{outline:2px solid #526b68;outline-offset:1px}
+
+/* Native horizontal slider: touch, mouse, keyboard. Persist only on release/change. */
+#marine-mission-board .mm-estimate{margin:8px 0 4px;display:grid;gap:3px}
+#marine-mission-board .mm-estimate-head,#marine-mission-board .mm-estimate-hint{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px}
+#marine-mission-board .mm-estimate-head output{font-variant-numeric:tabular-nums}
+#marine-mission-board .mm-estimate-range{appearance:none;-webkit-appearance:none;display:block;box-sizing:border-box;width:100%;height:24px;margin:0;cursor:ew-resize;background:transparent;touch-action:pan-y;accent-color:#648b7e}
+#marine-mission-board .mm-estimate-range::-webkit-slider-runnable-track{height:9px;background:linear-gradient(to right,#648b7e 0 var(--mm-value,0%),#c6d0c2 var(--mm-value,0%) 100%);border:1px solid #9eaea0}
+#marine-mission-board .mm-estimate-range::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:13px;height:17px;margin-top:-5px;border:2px solid #526b68;background:#e8eddf;border-radius:0}
+#marine-mission-board .mm-estimate-range::-moz-range-track{height:9px;background:#c6d0c2;border:1px solid #9eaea0}
+#marine-mission-board .mm-estimate-range::-moz-range-progress{height:9px;background:#648b7e}
+#marine-mission-board .mm-estimate-range::-moz-range-thumb{width:11px;height:15px;border:2px solid #526b68;background:#e8eddf;border-radius:0}
+#marine-mission-board .mm-estimate-range:disabled{opacity:.65;cursor:wait}
+#marine-mission-board .mm-estimate-range:focus-visible{outline:2px solid #526b68;outline-offset:2px}
+#marine-mission-board .mm-estimate-hint button{min-height:20px!important;font-size:10px!important;padding:1px 5px!important}
+#marine-mission-board .mm-estimate-hint button:disabled{opacity:.55}

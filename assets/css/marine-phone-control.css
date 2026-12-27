@@ -1,0 +1,25 @@
+#desktop .mc-control{min-width:0;max-width:100%;gap:10px}
+#desktop .mc-head,#desktop .mc-entry-head,#desktop .mc-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#desktop .mc-head{justify-content:space-between}
+#desktop .mc-head h3{margin:0}
+#desktop .mc-status{min-height:1.5em;margin:0;color:var(--ink)}
+#desktop .mc-tabs{display:flex;flex-wrap:wrap;gap:5px;border-bottom:1px solid var(--line);padding-bottom:8px}
+#desktop .mc-tabs button[aria-selected=true]{background:#b9cec4;color:#304e56;box-shadow:inset 0 -2px #648779}
+#desktop .mc-area:not([hidden]),#desktop .mc-rule-group,#desktop .mc-dialogue{display:grid;gap:9px;min-width:0}
+#desktop .mc-control [hidden]{display:none!important}
+#desktop .mc-rule,#desktop .mc-entry{border:1px solid var(--line);padding:8px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 10px;min-width:0}
+#desktop .mc-rule .mc-check{display:flex;align-items:center;gap:5px;min-width:0}
+#desktop .mc-rule input[type=time]{width:auto;max-width:135px;font:inherit;color:var(--ink);background:var(--paper)}
+#desktop .mc-desc{font-size:12px;display:block;flex-basis:100%;overflow-wrap:anywhere}
+#desktop .mc-frequency,#desktop .mc-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px;min-width:0}
+#desktop .mc-frequency input,#desktop .mc-filters select{min-width:0;width:100%;box-sizing:border-box}
+#desktop .mc-entry{display:grid;gap:5px}
+#desktop .mc-entry-head{min-width:0}
+#desktop .mc-entry-head strong,#desktop .mc-message{overflow-wrap:anywhere}
+#desktop .mc-time{min-width:48px;color:#638479}
+#desktop .mc-icon{image-rendering:pixelated;flex:none}
+#desktop .mc-outcome{font-size:11px;border:1px solid var(--line);padding:2px 5px;margin-left:auto}
+#desktop .mc-outcome.sent{color:#426b55;background:#dce8d7}
+#desktop .mc-outcome.failed{color:#925041;background:#ebdcd3}
+#desktop .mc-message{margin:0;white-space:pre-wrap}
+#desktop .mc-dialogue textarea{width:100%;box-sizing:border-box;min-height:180px}

@@ -12,7 +12,7 @@ async function install(){if(installed())return;if(!prompt){manual();return}const
 function mount(root){const h=document.createElement("h3");h.textContent="MARINE OS 앱";const p=document.createElement("p");p.textContent="홈 화면에 설치하면 주소창 없이 실행할 수 있습니다. 현재 기기의 알림 설정은 휴대폰 알림에서 확인하세요.";const b=document.createElement("button");b.type="button";b.textContent=label();b.disabled=installed();b.onclick=install;root.append(h,p,b);buttons.add(b)}
 if(isSecureContext&&"serviceWorker"in navigator){
  navigator.serviceWorker.addEventListener("message",e=>{if(e.data?.type==="marine:phone-open"&&["mail","mission","contact","test"].includes(e.data.kind)){pending=e.data.kind;window.dispatchEvent(new CustomEvent("marine:phone-open",{detail:{kind:e.data.kind}}))}});
- navigator.serviceWorker.register("/marine-push-sw.js",{scope:"/"}).catch(e=>console.warn("MARINE OS service worker",e));
+ navigator.serviceWorker.register("/marine-push-sw.js",{scope:"/",updateViaCache:"none"}).then(reg=>reg.update()).catch(e=>console.warn("MARINE OS service worker",e));
 }
 function clearBadge(){try{navigator.clearAppBadge?.()?.catch?.(()=>{})}catch{}}
 window.MarinePWA={install,mount,clearBadge,takePending:()=>{const value=pending;pending=null;return value}};

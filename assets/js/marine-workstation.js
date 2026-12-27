@@ -1294,7 +1294,7 @@ function mountSettings(root){
  if(window.MarinePets)window.MarinePets.mountSettings(petsPanel,{admin,value:settings.pets,save:async val=>{const prev=settings.pets;settings.pets=val;try{return await savePublic()}catch(e){settings.pets=prev;throw e}}});
  if(!admin){root.append(button("관리자 로그인",()=>openApp("login")));return}
  const soundPanel=panel("소리");window.MarineAudio?.mount(soundPanel);
- const phonePanel=panel("휴대폰 알림");window.MarinePhone?.mount(phonePanel,client);root._marineOpenPhoneTab=()=>tabs.find(t=>t.part===phonePanel)?.b.click();
+ const phonePanel=panel("통신 관리");window.MarinePhone?.mount(phonePanel,client);root._marineOpenPhoneTab=()=>{tabs.find(t=>t.part===phonePanel)?.b.click();window.MarinePhone?.openHistory?.(phonePanel)};
  const installPanel=panel("앱 설치");window.MarinePWA?.mount(installPanel);
  const personnelPanel=panel("인사기록"),internetPanel=panel("인터넷"),newsPanel=panel("신문"),announcePanel=panel("알림"),folderPanel=panel("폴더");
  const form=node("div",null,"ws-form"),name=field(form,"직원증 이름",settings.name),job=field(form,"직원증 분야",settings.field),hist=field(form,"공개 이력 (한 줄에 제목 | 설명)",settings.history.map(x=>x.title+" | "+x.text).join("\n"),true),secret=field(form,"사용자 지정 비밀 검색어 (한 줄에 검색어 | 제목 | 내용)",settings.secrets.map(x=>x.key+" | "+x.title+" | "+x.text).join("\n"),true);

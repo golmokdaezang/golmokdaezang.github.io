@@ -7,7 +7,8 @@ self.addEventListener("push",event=>{
  let data={};try{data=event.data?.json()||{}}catch{}
  const kind=kinds.includes(data.kind)?data.kind:"mail";
  const title=String(data.title||"MARINE OS · 새 알림").slice(0,100);
- const icon=kind==="mission"?"push-calendar.png":kind==="contact"?"push-contact.png":kind==="test"?"app-icon-192.png":"push-mail.png";
+ const characterIcons={sakazuki:"push-sakazuki.png",borsalino:"push-borsalino.png",kuzan:"push-kuzan.png"};
+ const icon=(kind==="contact"||kind==="mission")&&Object.hasOwn(characterIcons,data.character)?characterIcons[data.character]:kind==="mission"?"push-calendar.png":kind==="contact"?"push-contact.png":kind==="test"?"app-icon-192.png":"push-mail.png";
  event.waitUntil((async()=>{
   await self.registration.showNotification(title,{body:String(data.body||"새 연락을 확인하세요.").slice(0,220),icon:assets+icon,badge:assets+"push-badge.png",tag:String(data.tag||kind).slice(0,120),data:{kind}});
   try{if(self.navigator?.setAppBadge)await self.navigator.setAppBadge()}catch{}
