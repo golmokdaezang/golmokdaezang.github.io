@@ -95,7 +95,7 @@ function cleanNewsFill(raw){
 }
 function cleanNewsPrefs(raw){return {mode:raw?.mode==="security"?"security":"mixed",lead:raw?.lead!==false}}
 function cleanPrivateNotes(raw){
- const seen=new Set();return (Array.isArray(raw)?raw:[]).slice(0,12).map((x,i)=>({id:cleanText(x?.id,80)||"private-"+i,text:cleanText(x?.text,1000),color:allowedColors.has(x?.color)?x.color:"blue",x:Number.isFinite(x?.x)?Math.max(0,Math.min(1,x.x)):null,y:Number.isFinite(x?.y)?Math.max(0,Math.min(1,x.y)):null,w:Number.isFinite(x?.w)?Math.max(150,Math.min(480,x.w)):null,h:Number.isFinite(x?.h)?Math.max(110,Math.min(420,x.h)):null})).filter(x=>!seen.has(x.id)&&seen.add(x.id));
+ const seen=new Set();return (Array.isArray(raw)?raw:[]).slice(0,12).map((x,i)=>({id:cleanText(x?.id,80)||"private-"+i,text:cleanText(x?.text,1000),desktopHidden:x?.desktopHidden===true,color:allowedColors.has(x?.color)?x.color:"blue",x:Number.isFinite(x?.x)?Math.max(0,Math.min(1,x.x)):null,y:Number.isFinite(x?.y)?Math.max(0,Math.min(1,x.y)):null,w:Number.isFinite(x?.w)?Math.max(150,Math.min(480,x.w)):null,h:Number.isFinite(x?.h)?Math.max(110,Math.min(420,x.h)):null})).filter(x=>!seen.has(x.id)&&seen.add(x.id));
 }
 function cleanSettings(raw){
  const d=defaults(),r=raw&&typeof raw==="object"?raw:{};
@@ -108,7 +108,7 @@ function cleanSettings(raw){
  if(r.positions&&typeof r.positions==="object")for(const [k,v] of Object.entries(r.positions))if(typeof k==="string"&&k.length<130&&Number.isInteger(v)&&v>=0&&v<200)d.positions[k]=v;
  if(r.parents&&typeof r.parents==="object")for(const [k,v] of Object.entries(r.parents))if(typeof k==="string"&&typeof v==="string"&&k!==v&&k.length<110&&v.length<110)d.parents[k]=v;
  if(Array.isArray(r.shortcuts))d.shortcuts=r.shortcuts.filter(x=>typeof x==="string"&&x.length<110).slice(0,100);
- if(Array.isArray(r.notes))d.notes=r.notes.slice(0,12).map((x,i)=>({id:cleanText(x?.id,80)||"memo-"+i,text:cleanText(x?.text,1000),color:allowedColors.has(x?.color)?x.color:"cream",x:Number.isFinite(x?.x)?Math.max(0,Math.min(1,x.x)):null,y:Number.isFinite(x?.y)?Math.max(0,Math.min(1,x.y)):null,w:Number.isFinite(x?.w)?Math.max(150,Math.min(480,x.w)):null,h:Number.isFinite(x?.h)?Math.max(110,Math.min(420,x.h)):null}));
+ if(Array.isArray(r.notes))d.notes=r.notes.slice(0,12).map((x,i)=>({id:cleanText(x?.id,80)||"memo-"+i,text:cleanText(x?.text,1000),desktopHidden:x?.desktopHidden===true,color:allowedColors.has(x?.color)?x.color:"cream",x:Number.isFinite(x?.x)?Math.max(0,Math.min(1,x.x)):null,y:Number.isFinite(x?.y)?Math.max(0,Math.min(1,x.y)):null,w:Number.isFinite(x?.w)?Math.max(150,Math.min(480,x.w)):null,h:Number.isFinite(x?.h)?Math.max(110,Math.min(420,x.h)):null}));
  d.events=cleanEvents(r.events);
  if(Array.isArray(r.history))d.history=r.history.slice(0,50).map(x=>({title:cleanText(x?.title,100),text:cleanText(x?.text,2000)})).filter(x=>x.title);
  d.secrets=cleanCustomEggs(r.secrets);
@@ -172,7 +172,7 @@ async function loadConfig(){
   const publicRow=rows.find(x=>x.scope==="public");
   if(publicRow)settings=cleanSettings(publicRow.data);
   else if(admin&&localLoad())settings=cleanSettings(localLoad());
-  if(admin){const privateRow=rows.find(x=>x.scope==="private");privateData=privateRow?.data&&typeof privateRow.data==="object"?privateRow.data:{};privateData.events=cleanEvents(privateData.events);privateData.attendance=cleanAttendance(privateData.attendance);mail=window.MarineExtras?.cleanMail(privateData.mail)||[];privateNotes=cleanPrivateNotes(privateRow?.data?.notes);}
+  if(admin){const privateRow=rows.find(x=>x.scope==="private");privateData=privateRow?.data&&typeof privateRow.data==="object"?privateRow.data:{};privateData.events=cleanEvents(privateData.events);privateData.attendance=cleanAttendance(privateData.attendance);privateData.mailDeletedIds=cleanDeletedMailIds(privateData.mailDeletedIds);mail=(window.MarineExtras?.cleanMail(privateData.mail)||[]).filter(m=>!wasMailDeleted(m.id));privateNotes=cleanPrivateNotes(privateRow?.data?.notes);}
  }catch{
   sync=false;
   if(admin&&localLoad())settings=cleanSettings(localLoad());
@@ -189,6 +189,10 @@ function savePublic(){
  });
  return saveChain;
 }
+function cleanDeletedMailIds(raw){
+ return [...new Set((Array.isArray(raw)?raw:[]).filter(id=>typeof id==="string"&&id.length>0&&id.length<120&&!id.startsWith("discharge-")))];
+}
+function wasMailDeleted(id){return (privateData.mailDeletedIds||[]).includes(id)}
 async function savePrivate(){
  if(!admin||!sync)throw Error("관리자 전용 공유 저장 설정이 아직 준비되지 않았습니다.");
  const snapshot={...privateData,notes:cleanPrivateNotes(privateNotes),mail:window.MarineExtras?.cleanMail(mail)||[]};
@@ -197,8 +201,10 @@ async function savePrivate(){
   // Preserve attendance from another open tab/device before writing the existing private settings.
   const row=check(await client.from(TABLE).select("data").eq("scope","private").maybeSingle());
   snapshot.attendance=cleanAttendance([...(Array.isArray(row?.data?.attendance)?row.data.attendance:[]),...attendanceRecords()]);
+  snapshot.mailDeletedIds=cleanDeletedMailIds([...cleanDeletedMailIds(row?.data?.mailDeletedIds),...cleanDeletedMailIds(snapshot.mailDeletedIds)]);
+  const deleted=new Set(snapshot.mailDeletedIds);snapshot.mail=snapshot.mail.filter(m=>!deleted.has(m.id));
   check(await client.from(TABLE).upsert({scope:"private",data:snapshot},{onConflict:"scope"}));
-  privateData.attendance=snapshot.attendance;
+  privateData.attendance=snapshot.attendance;privateData.mailDeletedIds=cleanDeletedMailIds([...cleanDeletedMailIds(privateData.mailDeletedIds),...snapshot.mailDeletedIds]);mail=mail.filter(m=>!wasMailDeleted(m.id));
  });
  await privateChain;return "관리자 전용 기록 저장 완료";
 }
@@ -280,7 +286,7 @@ function mountAttendance(root){
  if(!attendanceRecords().some(x=>x.date===today))root.append(button("오늘 출근확인서 열기",showAttendance));
 }
 
-async function updateMail(next){if(!admin||!sync)throw Error("관리자 전용 공유 저장 설정이 필요합니다.");const prev=mail;mail=window.MarineExtras.cleanMail(next);try{await savePrivate();renderIcons();if(mail.some(m=>m.box==="inbox"&&!prev.some(x=>x.id===m.id)))window.MarineAudio?.play("mail");window.dispatchEvent(new CustomEvent("marine:missions-changed"))}catch(e){mail=prev;throw e}}
+async function updateMail(next){if(!admin||!sync)throw Error("관리자 전용 공유 저장 설정이 필요합니다.");const prev=mail;mail=window.MarineExtras.cleanMail(next).filter(m=>!wasMailDeleted(m.id));try{await savePrivate();renderIcons();if(mail.some(m=>m.box==="inbox"&&!prev.some(x=>x.id===m.id)))window.MarineAudio?.play("mail");window.dispatchEvent(new CustomEvent("marine:missions-changed"))}catch(e){mail=prev;throw e}}
 // Local, fictional discharge applications. Different stores for owner and visitors.
 let dischargeState={records:[],mail:[]};
 const dischargeKey=()=>admin?"marine-discharge-admin-v1":"marine-discharge-guest-v1";
@@ -300,13 +306,43 @@ function storeDischarge(next){localStorage.setItem(dischargeKey(),JSON.stringify
 function visibleMail(){return [...(admin?mail:[]),...dischargeState.mail]}
 function notifyDischargeMail(){renderIcons();window.dispatchEvent(new Event("marine:discharge-mail"))}
 async function saveVisibleMail(list){
- const local=window.MarineExtras.cleanMail(list).filter(m=>dischargeId(m.id));
+ const local=window.MarineExtras.cleanMail(list.filter(m=>dischargeId(m.id)));
  const byId=new Map(local.map(m=>[m.id,m]));
  // Retain messages that arrived while the mailbox was open.
  const nextLocal=dischargeState.mail.map(m=>byId.get(m.id)||m);
  if(JSON.stringify(nextLocal)!==JSON.stringify(dischargeState.mail))storeDischarge({...dischargeState,mail:nextLocal});
- if(admin&&sync){const changes=new Map(list.filter(m=>!dischargeId(m.id)).map(m=>[m.id,m]));const next=mail.map(m=>changes.get(m.id)||m);for(const m of changes.values())if(!next.some(n=>n.id===m.id))next.push(m);if(JSON.stringify(next)!==JSON.stringify(mail))await updateMail(next)}
+ if(admin&&sync){const changes=new Map(list.filter(m=>!dischargeId(m.id)).map(m=>[m.id,m]));const next=mail.map(m=>changes.get(m.id)||m);for(const m of changes.values())if(!wasMailDeleted(m.id)&&!next.some(n=>n.id===m.id))next.push(m);if(JSON.stringify(next)!==JSON.stringify(mail))await updateMail(next)}
  renderIcons();
+}
+async function deleteVisibleMail(ids){
+ const requested=new Set(Array.isArray(ids)?ids:[]);
+ const shared=admin&&sync?mail.filter(m=>m.box==="trash"&&requested.has(m.id)):[];
+ const locals=dischargeState.mail.filter(m=>m.box==="trash"&&requested.has(m.id));
+ if(shared.length){
+  const requestedShared=new Set(shared.map(m=>m.id));
+  privateChain=privateChain.catch(()=>{}).then(async()=>{
+   await authenticate();
+   const row=check(await client.from(TABLE).select("data").eq("scope","private").maybeSingle());
+   if(!row?.data||typeof row.data!=="object")throw Error("우편함을 다시 불러와 주세요.");
+   const stored=window.MarineExtras.cleanMail(row.data.mail);
+   const removed=new Set(stored.filter(m=>m.box==="trash"&&requestedShared.has(m.id)).map(m=>m.id));
+   const deleted=cleanDeletedMailIds([...cleanDeletedMailIds(row.data.mailDeletedIds),...removed]);
+   const deletedSet=new Set(deleted);
+   const next=stored.filter(m=>!deletedSet.has(m.id));
+   check(await client.from(TABLE).upsert({scope:"private",data:{...row.data,mail:next,mailDeletedIds:deleted}},{onConflict:"scope"}));
+   privateData.mailDeletedIds=cleanDeletedMailIds([...cleanDeletedMailIds(privateData.mailDeletedIds),...deleted]);
+   // Retain unrelated current records including mail that arrived while the save was pending.
+   mail=mail.filter(m=>!deletedSet.has(m.id)&&!requestedShared.has(m.id));
+   for(const m of next)if(!mail.some(x=>x.id===m.id))mail.push(m);
+  });
+  await privateChain;
+ }
+ if(locals.length){
+  const removed=new Set(locals.map(m=>m.id));
+  // Local discharge applications retain their completed records; only the mail is removed.
+  storeDischarge({...dischargeState,mail:dischargeState.mail.filter(m=>!removed.has(m.id))});
+ }
+ notifyDischargeMail();
 }
 function dischargeMessage(id,title,body,sender,box,date){return {id,title,body,sender,box,date:new Date(date).toISOString(),read:box==="sent",star:box==="inbox"}}
 function processDischarges(){
@@ -355,7 +391,7 @@ function tick(){if(!root.isConnected||!sheet.isConnected)return;const current=di
  }
  if(pending||last)renderRecord(pending||last);else drawForm();
 }
-window.addEventListener("marine:mission-completed",async e=>{if(!admin||!sync||!e.detail?.id)return;const id="mission-"+e.detail.id;if(mail.some(m=>m.id===id))return;try{await updateMail([...mail,{id,title:"임무 완료 확인서",body:"해군본부 작전행정과\n임무 완료 확인 통보\n────────────────────\n수신: "+settings.name+"\n완료 임무: "+e.detail.title+"\n처리 상태: 완료 확인\n\n귀하가 등록한 임무의 완료 처리 내역을 확인했습니다. 해당 기록은 월간 활동 보고서에 반영됩니다.\n\n작전행정과 · 자동 통보",sender:"작전행정과",date:new Date().toISOString(),read:false,star:true,box:"inbox"}])}catch(e){console.warn("임무 우편 저장 실패",e)}});
+window.addEventListener("marine:mission-completed",async e=>{if(!admin||!sync||!e.detail?.id)return;const id="mission-"+e.detail.id;if(wasMailDeleted(id)||mail.some(m=>m.id===id))return;try{await updateMail([...mail,{id,title:"임무 완료 확인서",body:"해군본부 작전행정과\n임무 완료 확인 통보\n────────────────────\n수신: "+settings.name+"\n완료 임무: "+e.detail.title+"\n처리 상태: 완료 확인\n\n귀하가 등록한 임무의 완료 처리 내역을 확인했습니다. 해당 기록은 월간 활동 보고서에 반영됩니다.\n\n작전행정과 · 자동 통보",sender:"작전행정과",date:new Date().toISOString(),read:false,star:true,box:"inbox"}])}catch(e){console.warn("임무 우편 저장 실패",e)}});
 
 let meritQueue=Promise.resolve(),meritSeen=new Set(),meritTimer=null;
 function showMeritNotice(points,reason){
@@ -368,13 +404,13 @@ function showMeritNotice(points,reason){
 async function receiveReward(event){
  if(!admin||!ready||!event||typeof event.postId!=="string"||!event.savedAt)return;
  const points=Number(event.points),isNew=event.isNew===true;if(points!==(isNew?10:2))return;
- const id="reward-"+event.postId+"-"+event.savedAt;if(meritSeen.has(id)||mail.some(m=>m.id===id))return;
+ const id="reward-"+event.postId+"-"+event.savedAt;if(meritSeen.has(id)||wasMailDeleted(id)||mail.some(m=>m.id===id))return;
  await authenticate();
  const rank=check(await client.from("marine_personnel").select("rank,merit_points,promotion_threshold").eq("user_id",ADMIN_UID).maybeSingle());
  if(rank){personnelRank=rank;refreshDrawer()}
  meritSeen.add(id);const reason=isNew?"신규 보고서 작성":"보고서 수정";showMeritNotice(points,reason);
  if(sync){const messages=[{id,title:reason+" 확인서",body:"「"+cleanText(event.title,300)+"」 공적 등록을 확인했습니다. "+points+"P 지급.",sender:"기록국",date:new Date().toISOString(),read:false,star:false,box:"inbox"}];
-  if(rank&&Number(rank.promotion_threshold)>0&&Number(rank.merit_points)>=Number(rank.promotion_threshold)){const key="promotion-ready-"+rank.rank;if(!mail.some(m=>m.id===key))messages.push({id:key,title:"진급 심사 대상자 안내",body:"진급 기준을 충족했습니다. 인사기록에서 심사를 신청하세요.",sender:"인사과",date:new Date().toISOString(),read:false,star:true,box:"inbox"})}
+  if(rank&&Number(rank.promotion_threshold)>0&&Number(rank.merit_points)>=Number(rank.promotion_threshold)){const key="promotion-ready-"+rank.rank;if(!wasMailDeleted(key)&&!mail.some(m=>m.id===key))messages.push({id:key,title:"진급 심사 대상자 안내",body:"진급 기준을 충족했습니다. 인사기록에서 심사를 신청하세요.",sender:"인사과",date:new Date().toISOString(),read:false,star:true,box:"inbox"})}
   try{await updateMail([...mail,...messages])}catch(e){console.warn("공적 우편 저장 실패",e)}
  }
  const activity=MarineWindows.get("stats");if(activity)mountActivity(activity.content);
@@ -576,10 +612,23 @@ function widget(title,open){
  const w=node("section",null,"ws-widget"),head=node("div",title,"ws-widget-head"),body=node("div",null,"ws-widget-body");
  head.append(button("–",()=>w.hidden=true),button("□",open));w.append(head,body);return {w,body}
 }
+const memoVisibilityBusy=new Set();
+async function setMemoVisibility(id,hidden){
+ if(!admin)throw Error("관리자 전용 기능입니다.");
+ const personal=id.startsWith("private:"),rawId=id.slice(id.indexOf(":")+1);
+ if(personal&&!sync)throw Error("비공개 메모 저장 설정이 필요합니다.");
+ const n=(personal?privateNotes:settings.notes).find(n=>n.id===rawId);
+ if(!n||memoVisibilityBusy.has(id))return false;
+ const previous=!!n.desktopHidden;if(previous===hidden)return true;
+ memoVisibilityBusy.add(id);n.desktopHidden=hidden;
+ try{await (personal?savePrivate():savePublic());renderDesktopMemos();MarineWindows.get("notes")?.content?._marineRefreshMemoVisibility?.();return true}
+ catch(e){n.desktopHidden=previous;renderDesktopMemos();MarineWindows.get("notes")?.content?._marineRefreshMemoVisibility?.();throw e}
+ finally{memoVisibilityBusy.delete(id)}
+}
 function renderDesktopMemos(){
  if(!window.MarineExtras)return;
- const publicMemos=settings.notes.map(n=>({...n,id:"public:"+n.id}));
- const personal=admin&&sync?privateNotes.map(n=>({...n,id:"private:"+n.id,private:true})):[];
+ const publicMemos=settings.notes.filter(n=>!n.desktopHidden).map(n=>({...n,id:"public:"+n.id}));
+ const personal=admin&&sync?privateNotes.filter(n=>!n.desktopHidden).map(n=>({...n,id:"private:"+n.id,private:true})):[];
  window.MarineExtras.memos($("work"),[...publicMemos,...personal],admin,()=>openApp("notes"),async (id,x,y,w,h)=>{
   const isPrivate=id.startsWith("private:"),rawId=id.slice(id.indexOf(":")+1);if(isPrivate&&(!admin||!sync))return;
   const n=(isPrivate?privateNotes:settings.notes).find(n=>n.id===rawId);if(!n)return;const old=[n.x,n.y,n.w,n.h];n.x=x;n.y=y;if(Number.isFinite(w))n.w=w;if(Number.isFinite(h))n.h=h;
@@ -598,7 +647,7 @@ function renderDesktopMemos(){
   if(personal&&!sync)throw Error("관리자 전용 저장 설정이 필요합니다.");
   if(!(personal?privateNotes:settings.notes).some(n=>n.id===rawId))return;
   return personal?savePrivate():savePublic();
- });
+ },id=>setMemoVisibility(id,true));
 }
 function widgets(){
  renderEmblem();
@@ -715,7 +764,7 @@ function openApp(id){
  else if(id==="internet"){Object.assign(config,{width:570,height:630,mount:mountInternet})}
  else if(id==="trash"){Object.assign(config,{width:440,height:540,mount:mountTrash})}
  else if(id.startsWith("egg:")){const idx=Number(id.slice(4));if(!eggFiles[idx])return;Object.assign(config,{title:eggFiles[idx][0],width:410,height:280,mount:root=>mountEgg(root,idx)})}
- else if(id==="mail"){window.MarinePWA?.clearBadge();Object.assign(config,{width:850,height:570,mount:root=>window.MarineExtras.mailbox(root,{get:visibleMail,save:saveVisibleMail,sync:true,allowLeave:admin&&sync,localOnly:!admin||!sync})});}
+ else if(id==="mail"){window.MarinePWA?.clearBadge();Object.assign(config,{width:850,height:570,mount:root=>window.MarineExtras.mailbox(root,{get:visibleMail,save:saveVisibleMail,remove:deleteVisibleMail,sync:true,allowLeave:admin&&sync,localOnly:!admin||!sync})});}
  else if(id==="discharge"){Object.assign(config,{title:"전역지원서",width:650,height:740,mount:mountDischarge})}
  else if(id==="stats"){config.mount=mountActivity;}
  else if(id==="terminal"){config.mount=root=>window.MarineExtras.terminal(root,keywordDirectory,eggAction,terminalIdentity);}
@@ -1054,7 +1103,7 @@ async function monthlyMail(now){
  const last=month+"-"+String(new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate()).padStart(2,"0");
  const events=scheduleRows().filter(e=>e.date<=last&&e.end>=month+"-01");
  let activity=null;try{const rows=check(await client.from("marine_activity").select("activity_type,title,description,points,created_at").eq("user_id",ADMIN_UID).gte("created_at",month+"-01T00:00:00+09:00").lt("created_at",nextMonth+"-01T00:00:00+09:00").order("created_at",{ascending:true}).limit(1000));if(Array.isArray(rows)&&rows.length<1000)activity=rows}catch(e){console.warn("월간 활동 조회 실패",e)}
- const id="monthly-"+month,existing=mail.find(m=>m.id===id);
+ const id="monthly-"+month,existing=mail.find(m=>m.id===id);if(wasMailDeleted(id))return null;
  if(existing?.body.includes("문서 번호: MR-")&&(!existing.body.includes("점수 집계 미확인")||activity===null))return null;
  if(existing?.box==="trash")return null;
  if(!existing&&!documents.length&&!missions.length&&!events.length&&!activity?.length)return null;
@@ -1070,7 +1119,7 @@ async function checkScheduleMails(){
  if(!admin||!sync||scheduleMailBusy)return;scheduleMailBusy=true;
  try{
   await authenticate();const now=new Date(),today=localDateKey(now),tomorrow=localDateKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)),newMail=[];
-  const append=(id,title,body,sender="본부 행정과")=>{if(!mail.some(m=>m.id===id)&&!newMail.some(m=>m.id===id))newMail.push({id,title,body,sender,date:now.toISOString(),read:false,star:true,box:"inbox"})};
+  const append=(id,title,body,sender="본부 행정과")=>{if(!wasMailDeleted(id)&&!mail.some(m=>m.id===id)&&!newMail.some(m=>m.id===id))newMail.push({id,title,body,sender,date:now.toISOString(),read:false,star:true,box:"inbox"})};
   for(const e of scheduleRows().filter(e=>e.important&&e.remind)){
    if(e.date===tomorrow)append("schedule-"+e.id+"-"+e.date+"-before","주요 일정 사전 통보",scheduleBody(e,today));
    if(e.date===today)append("schedule-"+e.id+"-"+e.date+"-today","금일 주요 일정 안내",scheduleBody(e,today));
@@ -1151,19 +1200,20 @@ function field(form,label,value,multi=false){
  const l=node("label",label),i=node(multi?"textarea":"input");i.value=value||"";l.append(i);form.append(l);return i
 }
 function mountNotes(root){
- const status=node("p",admin?(sync?"공개 메모는 모두에게, 비공개 메모는 관리자에게만 바탕화면에 표시됩니다.":"공개 메모만 이 브라우저에 저장됩니다."):"공개 메모","ws-status");root.replaceChildren(status);
+ const status=node("p",admin?(sync?"X는 바탕화면에서 숨기기만 합니다. 메모장 목록에서 다시 꺼낼 수 있습니다.":"공개 메모는 이 브라우저에 저장됩니다. 숨긴 메모는 목록에서 다시 꺼내세요."):"공개 메모","ws-status");root.replaceChildren(status);
  if(!admin){for(const n of settings.notes)if(n.text)root.append(node("div",n.text,"ws-sticky"));return}
  const form=node("div",null,"ws-form");root.append(form);let busy=false;
  async function saveScope(personal){return personal?savePrivate():savePublic()}
- async function remove(personal,n){if(busy)return;busy=true;const arr=personal?privateNotes:settings.notes,index=arr.indexOf(n);if(index<0){busy=false;return}arr.splice(index,1);renderDesktopMemos();render();try{status.textContent=await saveScope(personal);window.MarineAudio?.play("memoDelete")}catch(e){arr.splice(index,0,n);renderDesktopMemos();render();status.textContent="삭제 실패: "+e.message}finally{busy=false}}
+ async function remove(personal,n){if(busy||!confirm("메모를 영구 삭제할까요? 숨기기와 달리 복구할 수 없습니다."))return;busy=true;const arr=personal?privateNotes:settings.notes,index=arr.indexOf(n);if(index<0){busy=false;return}arr.splice(index,1);renderDesktopMemos();render();try{status.textContent=await saveScope(personal);window.MarineAudio?.play("memoDelete")}catch(e){arr.splice(index,0,n);renderDesktopMemos();render();status.textContent="삭제 실패: "+e.message}finally{busy=false}}
  function section(personal){
   const arr=personal?privateNotes:settings.notes,group=node("section",null,"ws-form");group.append(node("h3",personal?"관리자 전용 메모":"공개 메모"));
-  arr.forEach((n,i)=>{const box=node("div",null,"ws-form"),input=field(box,(personal?"비공개":"공개")+" 메모 "+(i+1),n.text,true),colors=node("select");input.maxLength=1000;input.dataset.memoId=(personal?"private:":"public:")+n.id;input.oninput=()=>{n.text=input.value;const desktopInput=Array.from(document.querySelectorAll("#marine-memo-layer textarea")).find(x=>x.dataset.memoId===input.dataset.memoId);if(desktopInput&&desktopInput!==document.activeElement)desktopInput.value=n.text};for(const [id,label] of [["cream","아이보리"],["blue","블루"],["green","그린"]]){const op=node("option",label);op.value=id;colors.append(op)}colors.value=n.color;colors.onchange=()=>n.color=colors.value;box.append(colors,button("메모 삭제",()=>remove(personal,n)));group.append(box)});
+  arr.forEach((n,i)=>{const box=node("div",null,"ws-form"),input=field(box,(personal?"비공개":"공개")+" 메모 "+(i+1),n.text,true),colors=node("select");input.maxLength=1000;input.dataset.memoId=(personal?"private:":"public:")+n.id;input.oninput=()=>{n.text=input.value;const desktopInput=Array.from(document.querySelectorAll("#marine-memo-layer textarea")).find(x=>x.dataset.memoId===input.dataset.memoId);if(desktopInput&&desktopInput!==document.activeElement)desktopInput.value=n.text};for(const [id,label] of [["cream","아이보리"],["blue","블루"],["green","그린"]]){const op=node("option",label);op.value=id;colors.append(op)}colors.value=n.color;colors.onchange=()=>n.color=colors.value;const key=(personal?"private:":"public:")+n.id,visibility=button(n.desktopHidden?"바탕화면에 표시":"바탕화면에서 숨기기",async()=>{if(busy)return;busy=true;visibility.disabled=true;try{if(await setMemoVisibility(key,!n.desktopHidden))status.textContent=n.desktopHidden?"바탕화면에서 숨겼습니다.":"바탕화면에 다시 표시했습니다."}catch(e){status.textContent="표시 설정 저장 실패: "+e.message}finally{busy=false;visibility.disabled=false}});
+  box.append(colors,node("small",n.desktopHidden?"바탕화면에서 숨김":"바탕화면에 표시 중"),visibility,button("메모 삭제",()=>remove(personal,n)));group.append(box)});
   group.append(button(personal?"비공개 메모 추가":"공개 메모 추가",()=>{if(busy||arr.length>=12)return;arr.push({id:(personal?"private-":"memo-")+(crypto.randomUUID?.()||Date.now()),text:"",color:personal?"blue":"cream"});render()}),button(personal?"비공개 메모 저장":"공개 메모 저장",async()=>{if(busy)return;busy=true;try{status.textContent=await saveScope(personal);window.MarineAudio?.play("memoSave");renderDesktopMemos()}catch(e){status.textContent=e.message}finally{busy=false}}));
   return group;
  }
  function render(){form.replaceChildren(section(false));if(sync)form.append(section(true))}
- render();
+ root._marineRefreshMemoVisibility=render;render();
 }
 const searchPeekSprites=new Map([["사카즈키","akainu"],["보르살리노","kizaru"],["쿠잔","aokiji"]]);
 function internetPeek(root,raw){

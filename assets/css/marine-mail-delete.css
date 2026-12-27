@@ -1,0 +1,15 @@
+#desktop .mx-mail-bulk{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:11px}
+#desktop .mx-mail-bulk>span{margin-right:auto}
+#desktop .mx-mail-bulk .mx-mail-action{font-size:11px}
+#desktop .mx-mail-selectable .mx-mail-list-head{grid-template-columns:26px 30px minmax(0,1fr) minmax(0,2.3fr) 83px;align-items:center}
+#desktop .mx-mail-selectable .mx-mail-line{grid-template-columns:26px 30px minmax(0,1fr)}
+#desktop .mx-mail-selectable .mx-mail-open{grid-template-columns:minmax(0,1fr) minmax(0,2.3fr) 83px}
+#desktop .mx-mail-selectable .mx-mail-select{width:14px;height:14px;align-self:center;justify-self:center;margin:0;accent-color:#648779;cursor:pointer}
+@media(max-width:600px){
+ #desktop .mx-mail-bulk{padding:4px 6px;gap:4px}
+ #desktop .mx-mail-bulk .mx-mail-action{font-size:10px;padding:4px 5px!important}
+ #desktop .mx-mail-selectable .mx-mail-list-head{grid-template-columns:19px 22px minmax(0,48px) minmax(0,1fr) 47px}
+ #desktop .mx-mail-selectable .mx-mail-line{grid-template-columns:19px 22px minmax(0,1fr)}
+ #desktop .mx-mail-selectable .mx-mail-open{grid-template-columns:minmax(0,48px) minmax(0,1fr) 47px}
+ #desktop .mx-mail-selectable .mx-mail-select{width:12px;height:12px}
+}

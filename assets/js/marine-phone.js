@@ -6,18 +6,20 @@ const el=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textCo
 const supports=()=>isSecureContext&&"serviceWorker"in navigator&&"PushManager"in window&&"Notification"in window;
 const toBytes=value=>{const s=atob(value.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(value.length/4)*4,"="));return Uint8Array.from(s,c=>c.charCodeAt(0))};
 const opts=[["mail","새 우편"],["mission","임무 마감 전날·당일"],["contact","대장님 연락 (출근·일상·취침)"],["details","잠금화면에 우편 제목·임무 이름 표시"]];
-function mountDevice(root,client){
+function mountDevice(root,client,openHistory){
  root.className="ws-form";root.append(el("h3","이 기기의 알림"));
  const note=el("p","전역 발송 규칙과 별도로 이 기기의 수신 종류를 선택할 수 있습니다.");
  const status=el("p","설정을 불러오는 중…");status.setAttribute("role","status");root.append(note,status);
  const values={};for(const [key,label] of opts){const line=el("label"),c=el("input");c.type="checkbox";c.checked=key!=="details";line.style.display="flex";line.append(c,el("span",label));root.append(line);values[key]=c}
- const enable=el("button","이 휴대폰 알림 켜기 / 설정 저장"),test=el("button","테스트 알림 보내기"),disable=el("button","이 기기 알림 끄기"),history=el("div");for(const b of [enable,test,disable])b.type="button";root.append(enable,test,disable,el("h3","최근 연락 기록"),history);
+ const enable=el("button","이 휴대폰 알림 켜기 / 설정 저장"),test=el("button","테스트 알림 보내기"),disable=el("button","이 기기 알림 끄기"),history=el("div");for(const b of [enable,test,disable])b.type="button";const clearSystem=el("button","이 기기 알림창 비우기"),manage=el("button","연락 기록 관리");clearSystem.type=manage.type="button";manage.onclick=()=>openHistory?.();root.append(enable,test,disable,clearSystem,el("h3","최근 연락 기록"),manage,history);
  test.disabled=disable.disabled=true;let active=null,reg=null,busy=false;
  const settings=()=>Object.fromEntries(opts.map(([k])=>[k,values[k].checked]));
  const invoke=async(body)=>{const {data,error}=await client.functions.invoke("marine-phone-push",{body});if(error)throw Error("발송 서버 연결 실패. Supabase 함수와 SQL 설치 상태를 확인하세요.");if(!data?.ok)throw Error(data?.error||"알림 설정에 실패했습니다.");return data};
  const setBusy=v=>{busy=v;enable.disabled=v;test.disabled=v||!active;disable.disabled=v||!active};
  function renderHistory(rows){history.replaceChildren();if(!rows?.length){history.append(el("p","아직 발송된 연락이 없습니다."));return}for(const row of rows){const item=el("section"),title=el("strong",row.title),body=el("p",row.body),time=el("small",new Date(row.sent_at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}));item.style.borderBottom="1px solid var(--line,#889c97)";const contactIcon={"사카즈키":"sakazuki","보르살리노":"borsalino","쿠잔":"kuzan"}[String(row.title).split(" · ")[0]];if(contactIcon){const icon=el("img");icon.src="/assets/images/marine-os/push-"+contactIcon+".png";icon.alt="";icon.width=28;icon.height=28;icon.style.cssText="image-rendering:pixelated;vertical-align:middle;margin-right:8px";item.append(icon)}item.append(title,time,body);history.append(item)}}
+ root._marineRefreshHistory=async()=>{if(!active)return;try{const result=await invoke({op:"status",endpoint:active.endpoint});renderHistory(result.active?result.history:[])}catch(e){status.textContent=e.message}};
  async function registration(){return await navigator.serviceWorker.register(SW,{scope:"/"})}
+ clearSystem.onclick=async()=>{if(busy)return;setBusy(true);clearSystem.disabled=true;try{if(!supports())throw Error("이 브라우저에서는 알림창을 관리할 수 없습니다.");const worker=reg||await registration();if(typeof worker.getNotifications!=="function")throw Error("이 기기는 알림창 비우기를 지원하지 않습니다.");const notices=await worker.getNotifications();notices.forEach(n=>n.close());window.MarinePWA?.clearBadge?.();status.textContent="이 기기의 MARINE OS 알림 "+notices.length+"개를 닫았습니다. 연락 기록은 별도로 유지됩니다."}catch(e){status.textContent=e.message}finally{clearSystem.disabled=false;setBusy(false)}};
  async function fetchStatus(){if(!supports()){status.textContent="이 브라우저는 웹 푸시를 지원하지 않습니다. HTTPS Chrome에서 열어 주세요.";enable.disabled=true;return}
  try{reg=await registration();const sub=await reg.pushManager.getSubscription();if(!sub){status.textContent="이 기기의 알림이 꺼져 있습니다.";return}
  const data=await invoke({op:"status",endpoint:sub.endpoint});active=data.active?sub:null;
@@ -104,15 +106,24 @@ function mount(root,client){
   for(const p of data.plans){const row=mk("article","mc-entry"),top=mk("div","mc-entry-head"),timeEl=mk("strong","mc-time",p.time),icon=iconFor(p.title);top.append(timeEl);if(icon)top.append(icon);top.append(el("strong",p.title));row.append(top,mk("small","mc-desc",p.status+" · "+p.sent+"/"+p.devices+"대 발송"+(p.failed?" · 실패 "+p.failed+"대":"")));area.append(row)}
   area.append(el("p",data.rules.enabled.mail?"새 우편: 도착 시 수시 확인 (시간 미정)":"새 우편 알림: 꺼짐"));
  }
+ async function dismissHistory(row){
+  if(busy||!confirm(row?"이 연락 기록을 목록에서 지울까요?":"모든 기기의 기존 연락 기록을 목록에서 지울까요? 이후 알림은 계속 표시됩니다."))return;
+  lock(true);try{
+   await invoke(row?{op:"dismiss_history",deviceId:row.deviceId,eventKey:row.eventKey}:{op:"dismiss_history",all:true});
+   data=await invoke({op:"control"});render();device._marineRefreshHistory?.();
+   textStatus(row?"연락 기록을 지웠습니다.":"기존 연락 기록을 모두 지웠습니다.");
+  }catch(e){textStatus(e.message)}finally{lock(false)}
+ }
  function renderHistory(){
   const bar=mk("div","mc-filters"),kind=el("select"),outcome=el("select");
   const populate=(sel,options,value)=>{for(const [v,label] of options){const op=el("option",label);op.value=v;sel.append(op)}sel.value=value};
   populate(kind,[["all","전체 종류"],["contact","대장님 연락"],["mission","임무"],["mail","우편"],["test","테스트"]],filterKind);
   populate(outcome,[["all","전체 상태"],["sent","발송 성공"],["failed","발송 실패"],["pending","미발송·처리 대기"],["unknown","미확인"]],filterStatus);
-  kind.setAttribute("aria-label","알림 종류");outcome.setAttribute("aria-label","발송 상태");kind.onchange=()=>{filterKind=kind.value;render()};outcome.onchange=()=>{filterStatus=outcome.value;render()};bar.append(kind,outcome);area.append(el("p","전체 등록 기기의 최근 100건 · 실제 휴대폰 표시 여부와는 다를 수 있습니다."),bar);
+  kind.setAttribute("aria-label","알림 종류");outcome.setAttribute("aria-label","발송 상태");kind.onchange=()=>{filterKind=kind.value;render()};outcome.onchange=()=>{filterStatus=outcome.value;render()};bar.append(kind,outcome);const clear=btn("전체 기록 지우기",()=>dismissHistory(null));clear.disabled=!data.history.length;
+  area.append(el("p","전체 등록 기기의 최근 100건 · 기록을 지워도 알림 발송 설정과 중복 방지는 유지됩니다."),clear,bar);
   const rows=data.history.filter(r=>(filterKind==="all"||r.kind===filterKind)&&(filterStatus==="all"||r.status===filterStatus));
   if(!rows.length)area.append(el("p","해당 기록이 없습니다."));
-  for(const r of rows){const item=mk("article","mc-entry"),top=mk("div","mc-entry-head"),icon=iconFor(r.title);if(icon)top.append(icon);top.append(el("strong",r.title),mk("span","mc-outcome "+r.status,({sent:"발송 성공",failed:"발송 실패",pending:"미발송·처리 대기",unknown:"미확인"})[r.status]||"미확인"));item.append(top,mk("small","mc-desc",new Date(r.sent_at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})+" · "+r.device),mk("p","mc-message",r.body));area.append(item)}
+  for(const r of rows){const item=mk("article","mc-entry"),top=mk("div","mc-entry-head"),icon=iconFor(r.title);if(icon)top.append(icon);top.append(el("strong",r.title),mk("span","mc-outcome "+r.status,({sent:"발송 성공",failed:"발송 실패",pending:"미발송·처리 대기",unknown:"미확인"})[r.status]||"미확인"));const remove=btn("×",()=>dismissHistory(r));remove.className="mc-history-remove";remove.setAttribute("aria-label","연락 기록 지우기: "+r.title);remove.title="이 기록 지우기";top.append(remove);item.append(top,mk("small","mc-desc",new Date(r.sent_at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})+" · "+r.device),mk("p","mc-message",r.body));area.append(item)}
  }
  function renderDialogue(){
   const cSel=el("select"),tSel=el("select"),form=mk("div","mc-dialogue"),c=data.catalog.find(x=>x.id===selectedChar)||data.catalog[0];
@@ -136,7 +147,7 @@ function mount(root,client){
  }
  function render(){
   for(const b of nav.querySelectorAll("button"))b.setAttribute("aria-selected",String(b.dataset.tab===tab));
-  device.hidden=tab!=="device";area.hidden=tab==="device";if(tab==="device"){if(!deviceMounted){deviceMounted=true;mountDevice(device,client)}return}
+  device.hidden=tab!=="device";area.hidden=tab==="device";if(tab==="device"){if(!deviceMounted){deviceMounted=true;mountDevice(device,client,()=>selectTab("history"))}else device._marineRefreshHistory?.();return}
   area.replaceChildren();if(!data){area.append(el("p","서버 설정을 불러오고 있습니다."));return}
   if(tab==="rules")renderRules();else if(tab==="plan")renderPlans();else if(tab==="history")renderHistory();else renderDialogue()
  }

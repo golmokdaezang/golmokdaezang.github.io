@@ -5,14 +5,14 @@ const button=(text,fn)=>{const b=node("button",null,text);b.type="button";b.oncl
 const clamp=(x,a,b)=>Math.max(a,Math.min(Math.max(a,b),x));
 const MEMO_KEY="marine-memo-layout-v2";
 function local(){try{return JSON.parse(localStorage.getItem(MEMO_KEY)||"{}")||{}}catch{return {}}}
-function memos(work,notes,admin,edit,save,updateText,saveText){
+function memos(work,notes,admin,edit,save,updateText,saveText,hide){
  let layer=work.querySelector("#marine-memo-layer");if(!layer){layer=node("div");layer.id="marine-memo-layer";work.append(layer)}layer.replaceChildren();const positions=local();let z=1;
- notes.filter(n=>n.text||admin).forEach((n,i)=>{
+ notes.filter(n=>!n.desktopHidden&&(n.text||admin)).forEach((n,i)=>{
   const box=node("article","mx-sticky"),head=node("div","mx-sticky-head","MEMO"),text=node(admin?"textarea":"div","mx-sticky-text",admin?null:n.text||"메모를 작성하세요.");
   box.dataset.memo=n.id;box.dataset.color=n.color;if(n.private){box.dataset.private="true";head.textContent="PRIVATE MEMO"};head.tabIndex=0;head.setAttribute("aria-label","메모 위치 이동");
   if(admin){
    text.value=n.text||"";text.placeholder="메모를 작성하세요.";text.maxLength=1000;text.dataset.memoId=n.id;text.setAttribute("aria-label",n.private?"비공개 메모 내용":"공개 메모 내용");
-   const actions=node("span","mx-memo-actions"),saveBtn=button("저장",()=>flush());saveBtn.disabled=true;saveBtn.title="입력한 메모 저장";const manageBtn=button("편집",()=>{window.MarineAudio?.play("memoOpen");edit()});manageBtn.title="메모 색상 및 삭제 관리";actions.append(saveBtn,manageBtn);head.append(actions);
+   const actions=node("span","mx-memo-actions"),saveBtn=button("저장",()=>flush());saveBtn.disabled=true;saveBtn.title="입력한 메모 저장";const manageBtn=button("편집",()=>{window.MarineAudio?.play("memoOpen");edit()});manageBtn.title="메모 색상 및 삭제 관리";const closeBtn=button("×",async()=>{if(!hide||closeBtn.disabled)return;closeBtn.disabled=true;clearTimeout(timer);updateText(n.id,text.value);try{await hide(n.id)}catch(e){box.title="숨기기 실패: "+e.message;alert(box.title)}finally{closeBtn.disabled=false}});closeBtn.className="mx-memo-close";closeBtn.title="바탕화면에서 숨기기 · 내용 유지";closeBtn.setAttribute("aria-label","바탕화면에서 메모 숨기기");actions.append(saveBtn,manageBtn,closeBtn);head.append(actions);
    let timer=null,revision=0,saved=0,running=false,composing=false;
    async function flush(){
     clearTimeout(timer);timer=null;if(running||composing||revision===saved)return;
@@ -226,11 +226,29 @@ function newspaper(root,posts,open,dateLabel,coverUrl,layout=[],editor=null,fill
  draw();
  if(editor&&Number.isInteger(editor.page)&&editor.page>0){page=clamp(editor.page,0,pages.length-1);draw()}
 }
-function cleanMail(raw){const ids=new Set();return (Array.isArray(raw)?raw:[]).slice(-300).filter(x=>x&&typeof x.id==="string"&&x.id.length<120&&!ids.has(x.id)&&ids.add(x.id)&&typeof x.title==="string").map(x=>({id:x.id,title:x.title.slice(0,100),body:String(x.body||"").slice(0,3000),sender:String(x.sender||"해군본부").slice(0,50),date:String(x.date||"").slice(0,30),read:!!x.read,star:!!x.star,box:["inbox","sent","archive","trash"].includes(x.box)?x.box:"inbox",leaveFrom:/^\d{4}-\d{2}-\d{2}$/.test(x.leaveFrom||"")?x.leaveFrom:"",leaveTo:/^\d{4}-\d{2}-\d{2}$/.test(x.leaveTo||"")?x.leaveTo:""}))}
+function cleanMail(raw){const ids=new Set();return (Array.isArray(raw)?raw:[]).slice(-300).filter(x=>x&&typeof x.id==="string"&&x.id.length<120&&!ids.has(x.id)&&ids.add(x.id)&&typeof x.title==="string").map(x=>({id:x.id,title:x.title.slice(0,100),body:String(x.body||"").slice(0,3000),sender:String(x.sender||"해군본부").slice(0,50),date:String(x.date||"").slice(0,30),read:!!x.read,star:!!x.star,box:["inbox","sent","archive","trash"].includes(x.box)?x.box:"inbox",trashFrom:["inbox","sent","archive"].includes(x.trashFrom)?x.trashFrom:"",leaveFrom:/^\d{4}-\d{2}-\d{2}$/.test(x.leaveFrom||"")?x.leaveFrom:"",leaveTo:/^\d{4}-\d{2}-\d{2}$/.test(x.leaveTo||"")?x.leaveTo:""}))}
 function mailbox(root,opts){
- let box="inbox",selected="",query="",busy=false;const status=node("p","mx-mail-status");
- async function save(list){if(busy)return false;busy=true;try{await opts.save(cleanMail(list));status.textContent="저장 완료";render();return true}catch(e){status.textContent=e.message;return false}finally{busy=false}}
+ let box="inbox",selected="",query="",busy=false;const checked=new Set(),status=node("p","mx-mail-status");status.setAttribute("role","status");
+ const inBox=m=>box==="star"?m.star&&m.box!=="trash":m.box===box;
+ const filtered=()=>{const q=query.toLowerCase();return opts.get().filter(m=>inBox(m)&&(m.sender+" "+m.title+" "+m.body).toLowerCase().includes(q)).slice().sort((a,b)=>b.date.localeCompare(a.date))};
+ async function perform(fn,message){
+  if(busy)return false;busy=true;const controls=[...root.querySelectorAll("button,input,textarea")].map(e=>[e,e.disabled]);controls.forEach(([e])=>e.disabled=true);
+  try{await fn();status.textContent=message;busy=false;render();return true}
+  catch(e){status.textContent=e.message||"저장 실패";return false}
+  finally{busy=false;controls.forEach(([e,disabled])=>{if(e.isConnected)e.disabled=disabled})}
+ }
+ const save=list=>perform(()=>opts.save(list),"저장 완료");
  const update=(id,patch)=>save(opts.get().map(m=>m.id===id?{...m,...patch}:m));
+ async function moveToTrash(ids){
+  const targets=new Set(ids);if(!targets.size||busy)return;
+  if(await perform(()=>opts.save(opts.get().map(m=>targets.has(m.id)&&m.box!=="trash"?{...m,trashFrom:m.box,box:"trash"}:m)),targets.size+"통을 휴지통으로 이동했습니다.")){checked.clear();selected="";render()}
+ }
+ async function erase(ids){
+  if(busy||typeof opts.remove!=="function")return;
+  const requested=new Set(ids),targets=opts.get().filter(m=>m.box==="trash"&&requested.has(m.id)).map(m=>m.id);
+  if(!targets.length||!confirm("휴지통의 우편 "+targets.length+"통을 영구 삭제할까요? 복구할 수 없습니다."))return;
+  if(await perform(()=>opts.remove(targets),"선택한 우편의 영구 삭제를 처리했습니다.")){checked.clear();selected="";render()}
+ }
  function leave(){const form=node("form","ws-form"),start=node("input"),end=node("input"),reason=node("textarea"),submit=node("button",null,"휴가 신청");start.type=end.type="date";start.required=end.required=true;reason.placeholder="사유 (선택 · 관리자 전용)";reason.maxLength=500;submit.type="submit";form.append(node("strong",null,"휴가 신청서"),node("label",null,"시작일"),start,node("label",null,"종료일"),end,reason,submit,button("취소",render));form.onsubmit=async e=>{e.preventDefault();if(end.value<start.value){status.textContent="종료일을 확인하세요.";return}const id="leave-"+(crypto.randomUUID?.()||Date.now());const date=new Date().toISOString(),period=start.value+" ~ "+end.value;const ok=await save([...opts.get(),{id,title:"휴가 신청서",body:period+"\n"+reason.value,sender:"관리자",date,read:true,star:false,box:"sent",leaveFrom:start.value,leaveTo:end.value},{id:id+"-receipt",title:"휴가 신청 접수 확인서",body:"해군본부 인사과\n휴가 신청 접수 확인서\n────────────────────\n신청하신 휴가 일정이 접수되어 업무 달력에 반영되었습니다.\n\n신청 기간: "+period+"\n처리 상태: 접수 완료\n\n등록 일정을 확인하시고 변동 사항이 있을 경우 기록을 수정해 주시기 바랍니다.\n\n해군본부 인사과 · 자동 통보",sender:"인사과",date,read:false,star:true,box:"inbox"}]);if(ok){box="inbox";selected="";render()}};root.replaceChildren(form,status)}
  function render(){
   const wrap=node("div","mx-mail mx-mail-client"),side=node("nav","mx-mail-sidebar"),body=node("div","mx-mail-content"),search=node("input","mx-mail-search");
@@ -238,32 +256,40 @@ function mailbox(root,opts){
   side.append(node("h3","mx-mail-folder-heading","우편함"));
   const unread=opts.get().filter(m=>m.box==="inbox"&&!m.read).length;
   for(const [k,t,mark] of [["inbox",labels.inbox,"▣"],["star",labels.star,"★"],["sent",labels.sent,"↗"],["archive",labels.archive,"▤"],["trash",labels.trash,"▥"]]){
-   const n=button("",()=>{box=k;selected="";query="";render()});n.className="mx-mail-folder";n.setAttribute("aria-current",String(box===k));n.append(node("span","mx-folder-mark",mark),node("span",null,t));if(k==="inbox"&&unread)n.append(node("b",null,String(unread)));side.append(n)
+   const n=button("",()=>{if(busy)return;box=k;selected="";query="";checked.clear();render()});n.className="mx-mail-folder";n.setAttribute("aria-current",String(box===k));n.append(node("span","mx-folder-mark",mark),node("span",null,t));if(k==="inbox"&&unread)n.append(node("b",null,String(unread)));side.append(n)
   }
   if(opts.allowLeave!==false){const leaveBtn=button("＋ 휴가 신청",leave);leaveBtn.className="mx-mail-leave";side.append(leaveBtn)}if(opts.localOnly)side.append(node("small","mx-mail-local","이 브라우저의 가상 우편"));
   search.placeholder="보낸 사람, 제목, 내용 검색";search.value=query;search.setAttribute("aria-label","우편 검색");
-  const top=node("div","mx-mail-top"),heading=node("h2",null,labels[box]),list=node("div","mx-mail-table"),view=node("div","mx-mail-reading");top.append(heading,search);
-  body.append(top,list,view);wrap.append(side,body);root.replaceChildren(wrap,status);
+  const top=node("div","mx-mail-top"),heading=node("h2",null,labels[box]),list=node("div","mx-mail-table mx-mail-selectable"),view=node("div","mx-mail-reading"),toolbar=node("div","mx-mail-bulk"),count=node("span");
+  const action=(text,fn)=>{const b=button(text,fn);b.className="mx-mail-action";return b};
+  const bulk=action(box==="trash"?"선택 영구 삭제":"선택 삭제",()=>box==="trash"?erase([...checked]):moveToTrash([...checked]));
+  toolbar.append(count,bulk);
+  if(box==="trash"){const empty=action("휴지통 비우기",()=>erase(opts.get().filter(m=>m.box==="trash").map(m=>m.id)));empty.disabled=!opts.get().some(m=>m.box==="trash")||typeof opts.remove!=="function";toolbar.append(empty)}
+  top.append(heading,search);body.append(top,toolbar,list,view);wrap.append(side,body);root.replaceChildren(wrap,status);
   function fill(){
-   list.replaceChildren();const header=node("div","mx-mail-list-head");for(const title of ["","보낸 사람","제목","날짜"])header.append(node("span",null,title));list.append(header);
-   const q=query.toLowerCase(),items=opts.get().filter(m=>(box==="star"?m.star&&m.box!=="trash":m.box===box)&&(m.sender+" "+m.title+" "+m.body).toLowerCase().includes(q)).slice().sort((a,b)=>b.date.localeCompare(a.date));
+   list.replaceChildren();const items=filtered(),visible=new Set(items.map(m=>m.id));for(const id of checked)if(!visible.has(id))checked.delete(id);
+   const header=node("div","mx-mail-list-head"),all=node("input","mx-mail-select");all.type="checkbox";all.title="검색 결과 전체 선택";all.setAttribute("aria-label","현재 목록 전체 선택");header.append(all);for(const title of ["","보낸 사람","제목","날짜"])header.append(node("span",null,title));list.append(header);
+   const boxes=[];
+   function updateSelection(){count.textContent=checked.size+"통 선택";bulk.disabled=!checked.size||(box==="trash"&&typeof opts.remove!=="function");all.checked=items.length>0&&checked.size===items.length;all.indeterminate=checked.size>0&&checked.size<items.length;all.disabled=!items.length}
+   all.onchange=()=>{checked.clear();if(all.checked)items.forEach(m=>checked.add(m.id));boxes.forEach(([m,c])=>c.checked=checked.has(m.id));updateSelection()};
    for(const m of items){
-    const line=node("div","mx-mail-line"+(!m.read?" unread":"")+(selected===m.id?" selected":"")),star=button(m.star?"★":"☆",()=>update(m.id,{star:!m.star})),open=button("",async()=>{selected=m.id;if(!m.read){if(!await update(m.id,{read:true}))return}else render()});
-    star.className="mx-mail-star";star.setAttribute("aria-label",m.star?"중요 표시 해제":"중요 표시");star.setAttribute("aria-pressed",String(m.star));open.className="mx-mail-open";open.setAttribute("aria-label",m.sender+" "+m.title);open.append(node("span","mx-mail-sender",m.sender),node("span","mx-mail-subject",m.title),node("time","mx-mail-date",m.date.slice(0,10)));line.append(star,open);list.append(line)
+    const line=node("div","mx-mail-line"+(!m.read?" unread":"")+(selected===m.id?" selected":"")),pick=node("input","mx-mail-select"),star=button(m.star?"★":"☆",()=>update(m.id,{star:!m.star})),open=button("",async()=>{if(busy)return;selected=m.id;if(!m.read){if(!await update(m.id,{read:true}))return}else render()});
+    pick.type="checkbox";pick.checked=checked.has(m.id);pick.setAttribute("aria-label",m.title+" 선택");pick.onchange=()=>{if(pick.checked)checked.add(m.id);else checked.delete(m.id);updateSelection()};boxes.push([m,pick]);
+    star.className="mx-mail-star";star.setAttribute("aria-label",m.star?"중요 표시 해제":"중요 표시");star.setAttribute("aria-pressed",String(m.star));open.className="mx-mail-open";open.setAttribute("aria-label",m.sender+" "+m.title);open.append(node("span","mx-mail-sender",m.sender),node("span","mx-mail-subject",m.title),node("time","mx-mail-date",m.date.slice(0,10)));line.append(pick,star,open);list.append(line)
    }
    if(!items.length)list.append(node("p","mx-mail-empty","우편이 없습니다."));
+   updateSelection()
   }
-  search.oninput=()=>{query=search.value;fill()};fill();
-  const m=opts.get().find(x=>x.id===selected);
+  search.oninput=()=>{query=search.value;checked.clear();fill()};fill();
+  const m=opts.get().find(x=>x.id===selected&&inBox(x));
   if(m){
    const title=node("header","mx-mail-reading-head"),identity=node("div","mx-mail-sender-info"),actions=node("div","mx-mail-actions");
-   identity.append(node("strong",null,m.sender),node("small",null,m.date.slice(0,10)));
-   title.append(node("h3",null,m.title),identity);
-   const make=(text,fn)=>{const b=button(text,fn);b.className="mx-mail-action";return b};
-   actions.append(make("읽지 않음",()=>{selected="";update(m.id,{read:false})}));
-   if(m.box==="trash"||m.box==="archive")actions.append(make("받은 우편으로 복원",()=>{selected="";update(m.id,{box:"inbox"})}));
-   if(m.box!=="archive"&&m.box!=="trash")actions.append(make("보관",()=>{selected="";update(m.id,{box:"archive"})}));
-   if(m.box!=="trash")actions.append(make("휴지통",()=>{selected="";update(m.id,{box:"trash"})}));
+   identity.append(node("strong",null,m.sender),node("small",null,m.date.slice(0,10)));title.append(node("h3",null,m.title),identity);
+   actions.append(action("읽지 않음",()=>{selected="";update(m.id,{read:false})}));
+   if(m.box==="trash"){actions.append(action("복원",()=>{selected="";update(m.id,{box:m.trashFrom||"inbox",trashFrom:""})}));if(typeof opts.remove==="function")actions.append(action("영구 삭제",()=>erase([m.id])))}
+   if(m.box==="archive")actions.append(action("받은 우편으로 복원",()=>{selected="";update(m.id,{box:"inbox"})}));
+   if(m.box!=="archive"&&m.box!=="trash")actions.append(action("보관",()=>{selected="";update(m.id,{box:"archive"})}));
+   if(m.box!=="trash")actions.append(action("삭제",()=>moveToTrash([m.id])));
    view.append(title,node("p","mx-mail-message"+(m.id.startsWith("monthly-")?" mx-monthly-report":""),m.body),actions)
   }else view.append(node("p","mx-mail-empty","읽을 우편을 선택하세요."));
  }

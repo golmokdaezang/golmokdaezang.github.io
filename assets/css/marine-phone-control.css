@@ -23,3 +23,8 @@
 #desktop .mc-outcome.failed{color:#925041;background:#ebdcd3}
 #desktop .mc-message{margin:0;white-space:pre-wrap}
 #desktop .mc-dialogue textarea{width:100%;box-sizing:border-box;min-height:180px}
+
+#desktop .mc-history-remove{flex:none;min-width:25px;padding:2px 5px}
+#marine-memo-layer .mx-sticky-head{flex-wrap:wrap;gap:3px}
+#desktop #marine-memo-layer .mx-memo-actions{display:flex;flex-wrap:wrap;gap:3px;margin-left:auto;min-width:0;max-width:100%;flex:0 1 auto}
+#marine-memo-layer .mx-memo-close{flex:none;min-width:20px;padding:2px 4px}
