@@ -1,8 +1,8 @@
-#marine-mission-board{position:absolute;top:0;left:65%;width:min(420px,55vw);max-height:calc(100% - 64px);z-index:15;transform:translate(-50%,-100%);color:#355661;font:13px/1.55 "Galmuri11 Boot",monospace;pointer-events:none}
-#marine-mission-board .mm-paper{pointer-events:auto;display:flex;flex-direction:column;max-height:inherit;background:#e5e1ce;border:2px solid #3d5b60;box-shadow:4px 5px #243d4655}
-#marine-mission-board .mm-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 13px;background:#bacbc0;border-bottom:2px solid #526b68}
+#marine-mission-board{position:absolute;top:0;left:65%;width:min(420px,55vw);z-index:15;transform:translate(-50%,-100%);color:#355661;font:13px/1.55 "Galmuri11 Boot",monospace;pointer-events:none}
+#marine-mission-board .mm-paper{pointer-events:auto;display:flex;flex-direction:column;box-sizing:border-box;max-height:var(--mm-paper-max-height,calc(100vh - 150px));overflow:hidden;background:#e5e1ce;border:2px solid #3d5b60;box-shadow:4px 5px #243d4655}
+#marine-mission-board .mm-title{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:8px;padding:9px 13px;background:#bacbc0;border-bottom:2px solid #526b68}
 #marine-mission-board .mm-title strong{font:20px "Pixel Operator Boot",monospace;letter-spacing:.5px}
-#marine-mission-board .mm-body{overflow:auto;padding:10px;min-height:0;max-height:calc(100vh - 190px)}
+#marine-mission-board .mm-body{flex:1 1 auto;overflow:auto;padding:10px;min-height:0;max-height:none;overscroll-behavior:contain}
 #marine-mission-board .mm-group{margin-bottom:10px;background:#dbdfcf;border:1px solid #adbaa9;padding:6px}
 #marine-mission-board .mm-main{background:#f1ebd8;padding:10px;border:2px solid #a69b7c}
 #marine-mission-board h3{font:700 13px "Galmuri11 Boot",monospace;margin:0 0 8px;color:#355661}
@@ -55,3 +55,12 @@
 #marine-mission-board .mm-estimate-range:focus-visible{outline:2px solid #526b68;outline-offset:2px}
 #marine-mission-board .mm-estimate-hint button{min-height:20px!important;font-size:10px!important;padding:1px 5px!important}
 #marine-mission-board .mm-estimate-hint button:disabled{opacity:.55}
+
+/* The wrapper must have exactly the paper's border-box height, even when
+   there are many missions. Only the body scrolls. Hide the closing shadow
+   and the paper itself after the existing roll-up animation; leave the rope. */
+#marine-mission-board .mm-status{flex:0 0 auto;overflow-wrap:anywhere;padding:0 10px}
+#marine-mission-board .mm-status:empty{display:none}
+#marine-mission-board .mm-paper{visibility:visible;transition:visibility 0s}
+#marine-mission-board:has(.mm-rope[aria-expanded="false"]:not(.mm-grab)) .mm-paper{box-shadow:none;visibility:hidden;transition:visibility 0s linear .32s}
+@media(prefers-reduced-motion:reduce){#marine-mission-board .mm-paper,#marine-mission-board:has(.mm-rope[aria-expanded="false"]:not(.mm-grab)) .mm-paper{transition:none}}
