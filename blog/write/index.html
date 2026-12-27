@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="/assets/css/marine-admin.css?v=2">
 <script defer src="/assets/js/marine-admin-theme.js?v=1"></script>
 <link rel="stylesheet" href="/assets/css/report-files.css">
+<link rel="stylesheet" href="/assets/css/report-image-opt.css?v=1">
 <link rel="stylesheet" href="/assets/css/marine-pixel-font.css?v=1">
 <link rel="icon" href="/assets/images/marine-os/marine-favicon-c.ico?v=2">
 <style>
@@ -58,7 +59,18 @@
                 <div><label>실시간 미리보기</label><div class="preview" id="preview"></div></div>
             </div>
             <div id="report-view-controls"><button type="button" id="report-expand" aria-expanded="false">⛶ 크게 보기</button><button type="button" id="report-write-tab" hidden>작성</button><button type="button" id="report-preview-tab" hidden>실시간 미리보기</button></div>
-            <label>첨부파일</label><input id="report-files" type="file" multiple hidden style="display:none"><button type="button" id="report-drop">파일을 끌어다 놓거나 선택하세요 · 최대 20MB/파일</button><div id="report-list"></div><div class="actions" id="gallery-tools"><span>선택한 사진 배치 (선택 순서대로)</span><button type="button" data-gallery="slide">슬라이드</button><button type="button" data-gallery="collage">콜라주</button><button type="button" data-gallery="grid">그리드</button><button type="button" data-gallery="row">가로 나열</button></div>
+            <label>첨부파일</label>
+            <section class="report-opt-panel" aria-label="사진 최적화">
+              <label for="report-image-mode">사진 최적화</label>
+              <select id="report-image-mode">
+                <option value="auto" selected>자동 · 실습 화면 보존 (권장)</option>
+                <option value="photo">사진 용량 절약 · WebP 변환</option>
+                <option value="original">원본 그대로</option>
+              </select>
+              <p class="report-opt-help">자동: JPG를 최대 2560px로 최적화하고 PNG·GIF·WebP는 원본 유지. 용량 절약: JPG와 일반 PNG를 최대 1920px로 변환. 사진을 첨부하기 전에 선택하세요. 변환 시 사진의 일부 메타데이터가 제거될 수 있습니다.</p>
+              <p id="report-image-total" role="status">사진 첨부 후 압축 용량이 표시됩니다.</p>
+            </section>
+            <input id="report-files" type="file" multiple hidden style="display:none"><button type="button" id="report-drop">파일을 끌어다 놓거나 선택하세요 · 최대 20MB/파일</button><div id="report-list"></div><div class="actions" id="gallery-tools"><span>선택한 사진 배치 (선택 순서대로)</span><button type="button" data-gallery="slide">슬라이드</button><button type="button" data-gallery="collage">콜라주</button><button type="button" data-gallery="grid">그리드</button><button type="button" data-gallery="row">가로 나열</button></div>
             <section id="news-fields" hidden style="margin:14px 0;padding:12px;border:1px solid var(--ab-border)">
               <h2 style="font-size:16px;margin:0 0 10px">신문 기사 편집</h2>
               <label for="news-summary">신문에 표시할 기사 요약</label>
@@ -83,7 +95,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.3.1/dist/purify.min.js"></script>
-<script src="/assets/js/report-files.js?v=20261224-news"></script>
+<script src="/assets/js/report-files.js?v=20261227-image-opt"></script>
 <script>
 const $ = id => document.getElementById(id);
 const ADMIN_UID = '6e6288e5-3612-4d2f-8d8b-fb08007d86a9';
@@ -206,7 +218,7 @@ function currentSnapshot(){
     return JSON.stringify([$('title').value,$('content').value,$('book').value,$('published').checked,$('report-list').textContent,$('naver-paste').textContent,$('news-summary').value,$('news-cover').value]);
 }
 window.MarineEditorIsDirty=()=>loaded&&currentSnapshot()!==baseline;
-window.MarineEditorIsBusy=()=>busy;
+window.MarineEditorIsBusy=()=>busy||files.isAdding();
 $('book').onchange=()=>{showPath();refreshNewsFields()};
 $('open-folder').onclick=()=>{
     try{
@@ -247,6 +259,7 @@ async function setup() {
 }
 $('editor').onsubmit = e => {
     e.preventDefault();
+    if(files.isAdding()){status('사진 처리가 끝난 뒤 저장해 주세요.');return;}
     act(async () => {
         const title = $('title').value.trim();
         if (!title) throw new Error('제목을 입력하세요.');
