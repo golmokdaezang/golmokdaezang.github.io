@@ -892,7 +892,29 @@ function mountNewsEditor(root){
  const initial=()=>cleanNewsLayout(window.MarineExtras.orderedNewsEntries(newsPosts(),[]));
  let previewPage=0,fillDraft=cleanNewsFill(settings.newsFill),prefsDraft=cleanNewsPrefs(settings.newsPrefs);
  const tools=node("div",null,"ws-news-edit-toolbar"),list=node("div",null,"ws-news-edit-list"),preview=node("div",null,"ws-news-preview"),status=node("p","","ws-status"),box=node("div",null,"ws-news-editor");
- let busy=false,draggedId=null;
+ let busy=false,draggedId=null,scope="page";
+ const pageTools=node("div",null,"ws-news-page-tools"),pageSelect=node("select"),scopeSelect=node("select"),search=node("input"),listInfo=node("small",null,"ws-news-list-info"),sidePanel=node("div",null,"ws-news-edit-sidebar");
+ const previous=button("◀",()=>goPage(previewPage-1)),next=button("▶",()=>goPage(previewPage+1));
+ previous.setAttribute("aria-label","이전 지면");next.setAttribute("aria-label","다음 지면");pageSelect.setAttribute("aria-label","편집할 지면");
+ scopeSelect.setAttribute("aria-label","기사 목록 범위");
+ for(const [value,label] of [["page","현재 지면"],["all","전체 기사"],["hidden","숨긴 기사"]]){const o=node("option",label);o.value=value;scopeSelect.append(o)}
+ scopeSelect.value=scope;
+ search.type="search";search.placeholder="기사 제목 검색";search.setAttribute("aria-label","기사 제목 검색");
+ const pageNav=node("div",null,"ws-news-page-nav"),filterBar=node("div",null,"ws-news-list-filter");
+ pageNav.append(previous,pageSelect,next);pageTools.append(node("strong","편집할 지면"),pageNav);
+ filterBar.append(scopeSelect,search,listInfo);sidePanel.append(filterBar,list);
+ const getPages=()=>window.MarineExtras.buildNewsPages(newsPosts(),draft,prefsDraft,fillDraft);
+ const pageIds=pg=>new Set([...(pg?.cards||[]).map(x=>x.id),...Object.values(pg?.slots||{}).filter(t=>t.startsWith("post:")).map(t=>t.slice(5))]);
+ const pageOf=(id,pages=getPages())=>pages.findIndex(pg=>pageIds(pg).has(id));
+ function goPage(p){if(busy)return;previewPage=Math.max(0,Math.min(p,getPages().length-1));list.scrollTop=0;preview.scrollTop=0;render()}
+ pageSelect.onchange=()=>goPage(Number(pageSelect.value));
+ scopeSelect.onchange=()=>{scope=scopeSelect.value;list.scrollTop=0;renderList()};
+ search.oninput=()=>{list.scrollTop=0;renderList()};
+ function renderPageTools(pages){previewPage=Math.max(0,Math.min(previewPage,pages.length-1));pageSelect.replaceChildren();
+  pages.forEach((pg,i)=>{const option=node("option",String(i+1).padStart(2,"0")+" 지면 / "+String(pages.length).padStart(2,"0")+" · "+pageIds(pg).size+"개 기사");option.value=String(i);pageSelect.append(option)});
+  pageSelect.value=String(previewPage);previous.disabled=previewPage===0;next.disabled=previewPage===pages.length-1;
+ }
+ function follow(id){if(scope==="page"){const page=pageOf(id);if(page>=0&&page!==previewPage){previewPage=page;list.scrollTop=0;preview.scrollTop=0}}render()}
  const fillTools=node("div",null,"ws-news-fill-tools");
  const save=button("지면 저장",async()=>{if(busy)return;busy=true;save.disabled=true;const old=settings.newsLayout,oldFill=settings.newsFill,oldPrefs=settings.newsPrefs;settings.newsPrefs=cleanNewsPrefs(prefsDraft);settings.newsFill=cleanNewsFill(fillDraft);settings.newsLayout=cleanNewsLayout(draft).filter(x=>window.MarineExtras.newsLayoutEntries(newsPosts()).some(p=>p.id===x.id));try{status.textContent=await savePublic();window.MarineAudio?.play("save");const news=MarineWindows.get("news");if(news?.content?.isConnected)mountNews(news.content)}catch(e){settings.newsLayout=old;settings.newsFill=oldFill;settings.newsPrefs=oldPrefs;status.textContent=e.message}finally{busy=false;save.disabled=false}});
  const modeTools=node("div",null,"ws-news-mode-tools"),modeLabel=node("label"),modeSelect=node("select"),leadLabel=node("label"),leadCheck=node("input");
@@ -901,11 +923,11 @@ function mountNewsEditor(root){
  modeSelect.onchange=()=>{if(busy)return;prefsDraft.mode=modeSelect.value;render()};
  leadCheck.onchange=()=>{if(busy)return;prefsDraft.lead=leadCheck.checked;render()};
  modeTools.append(modeLabel,leadLabel);
- tools.append(button("자동 배치 초기화",()=>{if(busy)return;draft=initial();fillDraft=[];prefsDraft=cleanNewsPrefs();render()}),save);
- box.append(list,preview);root.replaceChildren(tools,modeTools,node("p","해상 소식의 표시 여부와 기사 위치를 선택하세요. 빈 공간에 보안기사를 고르면 기존 위치에서 옮겨 작은 기사로 배치됩니다.","ws-status"),fillTools,status,box);
- function reorder(from,to){if(busy||from===to||from<0||to<0||to>=draft.length)return;const [entry]=draft.splice(from,1);draft.splice(to,0,entry);render()}
+ tools.append(button("자동 배치 초기화",()=>{if(busy)return;draft=initial();fillDraft=[];prefsDraft=cleanNewsPrefs();previewPage=0;list.scrollTop=0;preview.scrollTop=0;render()}),save);
+ box.append(sidePanel,preview);root.replaceChildren(tools,modeTools,pageTools,node("p","해상 소식의 표시 여부와 기사 위치를 선택하세요. 빈 공간에 보안기사를 고르면 기존 위치에서 옮겨 작은 기사로 배치됩니다.","ws-status"),fillTools,status,box);
+ function reorder(from,to){if(busy||from===to||from<0||to<0||to>=draft.length)return;const [entry]=draft.splice(from,1);draft.splice(to,0,entry);follow(entry.id)}
  function renderFillTools(){
-  const pages=window.MarineExtras.buildNewsPages(newsPosts(),draft,prefsDraft,fillDraft);previewPage=Math.max(0,Math.min(previewPage,pages.length-1));
+  const pages=getPages();renderPageTools(pages);
   fillTools.replaceChildren(node("strong","제 "+String(previewPage+1).padStart(2,"0")+" 지면 · 빈 공간 편집"));
   const current=pages[previewPage];
   modeSelect.value=prefsDraft.mode;leadCheck.checked=prefsDraft.lead;leadCheck.disabled=prefsDraft.mode==="security";
@@ -919,26 +941,32 @@ function mountNewsEditor(root){
    label.append(select);fillTools.append(label);
   }
  }
- function refreshPreview(){renderFillTools();window.MarineExtras.newspaper(preview,newsPosts(),p=>openApp("post:"+p.id),dateLabel,newsCover,draft,{page:previewPage,onPageChange:p=>{previewPage=p;renderFillTools()},onDrop:(id,column,before,page)=>{if(busy)return;const from=draft.findIndex(x=>x.id===id);if(from<0)return;draft[from].column=column;previewPage=page;if(before&&before!==id){const [item]=draft.splice(from,1),index=draft.findIndex(x=>x.id===before);draft.splice(index<0?draft.length:index,0,item)}render()}},fillDraft,prefsDraft)}
- function render(){
-  list.replaceChildren();const placedArticles=new Map(window.MarineExtras.buildNewsPages(newsPosts(),draft,prefsDraft,fillDraft).flatMap((pg,i)=>Object.entries(pg.slots).filter(([,type])=>type.startsWith("post:")).map(([side,type])=>[type,{page:i,side}])));if(!draft.length)list.append(node("p","발행된 공개 보안기사가 없습니다.","ws-status"));
-  draft.forEach((entry,index)=>{const p=records.get(entry.id);if(!p)return;const row=node("section",null,"ws-news-edit-row"),title=node("strong",p.title),actions=node("div",null,"ws-news-edit-actions"),size=node("select"),column=node("select"),feature=node("label"),check=node("input"),breakLabel=node("label"),breakCheck=node("input"),up=button("↑",()=>reorder(index,index-1)),down=button("↓",()=>reorder(index,index+1));
+ function refreshPreview(){renderFillTools();window.MarineExtras.newspaper(preview,newsPosts(),p=>openApp("post:"+p.id),dateLabel,newsCover,draft,{page:previewPage,onPageChange:p=>{previewPage=p;list.scrollTop=0;renderFillTools();renderList()},onDrop:(id,column,before,page)=>{if(busy)return;const from=draft.findIndex(x=>x.id===id);if(from<0)return;draft[from].column=column;previewPage=page;if(before&&before!==id){const [item]=draft.splice(from,1),index=draft.findIndex(x=>x.id===before);draft.splice(index<0?draft.length:index,0,item)}follow(id)}},fillDraft,prefsDraft)}
+ function renderList(){
+  const scroll=list.scrollTop,pages=getPages(),visible=pageIds(pages[previewPage]),locations=new Map(pages.flatMap((pg,i)=>[...pageIds(pg)].map(id=>[id,i]))),query=search.value.trim().toLowerCase();let count=0;
+  list.replaceChildren();const placedArticles=new Map(pages.flatMap((pg,i)=>Object.entries(pg.slots).filter(([,type])=>type.startsWith("post:")).map(([side,type])=>[type,{page:i,side}])));if(!draft.length)list.append(node("p","발행된 공개 보안기사가 없습니다.","ws-status"));
+  draft.forEach((entry,index)=>{const p=records.get(entry.id);if(!p||(scope==="page"&&!visible.has(entry.id))||(scope==="hidden"&&locations.has(entry.id))||(query&&!p.title.toLowerCase().includes(query)))return;count++;const adjacent=step=>{let i=index+step;while(i>=0&&i<draft.length&&scope==="page"&&!locations.has(draft[i].id))i+=step;return i};const upIndex=adjacent(-1),downIndex=adjacent(1);const row=node("section",null,"ws-news-edit-row"),title=node("strong",p.title),actions=node("div",null,"ws-news-edit-actions"),size=node("select"),column=node("select"),feature=node("label"),check=node("input"),breakLabel=node("label"),breakCheck=node("input"),up=button("↑",()=>reorder(index,upIndex)),down=button("↓",()=>reorder(index,downIndex));
    row.draggable=true;row.ondragstart=e=>{if(busy){e.preventDefault();return}draggedId=entry.id;e.dataTransfer.setData("text/plain",entry.id);e.dataTransfer.effectAllowed="move"};row.ondragend=()=>draggedId=null;row.ondragover=e=>{if(draggedId&&!busy){e.preventDefault();e.dataTransfer.dropEffect="move"}};row.ondrop=e=>{if(!draggedId)return;e.preventDefault();const from=draft.findIndex(x=>x.id===draggedId);draggedId=null;reorder(from,index)};
-   for(const [value,label] of [["auto","자동"],["large","대형"],["medium","중형"],["small","소형"]]){const o=node("option",label);o.value=value;size.append(o)}size.value=entry.size;size.setAttribute("aria-label",p.title+" 기사 크기");size.onchange=()=>{entry.size=size.value;render()};
-   check.type="checkbox";check.checked=entry.featured;check.onchange=()=>{entry.featured=check.checked;render()};feature.append(check,node("span","대표 기사"));
-   for(const [value,label] of [["auto","열 자동"],["left","왼쪽 열"],["right","오른쪽 열"]]){const o=node("option",label);o.value=value;column.append(o)}column.value=entry.column||"auto";column.setAttribute("aria-label",p.title+" 기사 열 위치");column.onchange=()=>{entry.column=column.value;render()};
-   breakCheck.type="checkbox";breakCheck.checked=!!entry.newPage;breakCheck.onchange=()=>{entry.newPage=breakCheck.checked;render()};breakLabel.append(breakCheck,node("span","새 지면 시작"));up.disabled=index===0;down.disabled=index===draft.length-1;up.setAttribute("aria-label","위로 이동");down.setAttribute("aria-label","아래로 이동");actions.append(up,down,size,column,feature,breakLabel);row.append(title,node("small",p.kind==="security"?"보안뉴스 · "+dateLabel(p.post.created_at):"해상 소식"),actions);
+   for(const [value,label] of [["auto","자동"],["large","대형"],["medium","중형"],["small","소형"]]){const o=node("option",label);o.value=value;size.append(o)}size.value=entry.size;size.setAttribute("aria-label",p.title+" 기사 크기");size.onchange=()=>{entry.size=size.value;follow(entry.id)};
+   check.type="checkbox";check.checked=entry.featured;check.onchange=()=>{entry.featured=check.checked;follow(entry.id)};feature.append(check,node("span","대표 기사"));
+   for(const [value,label] of [["auto","열 자동"],["left","왼쪽 열"],["right","오른쪽 열"]]){const o=node("option",label);o.value=value;column.append(o)}column.value=entry.column||"auto";column.setAttribute("aria-label",p.title+" 기사 열 위치");column.onchange=()=>{entry.column=column.value;follow(entry.id)};
+   breakCheck.type="checkbox";breakCheck.checked=!!entry.newPage;breakCheck.onchange=()=>{entry.newPage=breakCheck.checked;follow(entry.id)};breakLabel.append(breakCheck,node("span","새 지면 시작"));up.disabled=upIndex<0;down.disabled=downIndex>=draft.length;up.setAttribute("aria-label","위로 이동");down.setAttribute("aria-label","아래로 이동");actions.append(up,down,size,column,feature,breakLabel);row.append(title,node("small",p.kind==="security"?"보안뉴스 · "+dateLabel(p.post.created_at):"해상 소식"),actions);
+   if(scope!=="page"&&locations.has(entry.id))row.append(button(String(locations.get(entry.id)+1).padStart(2,"0")+" 지면으로 이동",()=>{scope="page";scopeSelect.value=scope;search.value="";goPage(locations.get(entry.id))},"ws-news-jump"));
    if(p.kind==="world"){
     const visibility=node("label",null,"ws-news-visibility"),show=node("input");show.type="checkbox";show.checked=!entry.hidden;show.disabled=prefsDraft.mode==="security";show.onchange=()=>{entry.hidden=!show.checked;render()};
     visibility.append(show,node("span",prefsDraft.mode==="security"?"보안기사 전용 모드에서 숨김":"신문에 이 해상 기사 표시"));row.append(visibility);row.classList.toggle("ws-news-hidden",entry.hidden||prefsDraft.mode==="security");
    }else{
     const placed=placedArticles.get("post:"+entry.id);
-    if(placed){row.append(node("small",String(placed.page+1).padStart(2,"0")+" 지면 · "+(placed.side==="left"?"왼쪽":"오른쪽")+" 소형 배치"),button("기본 기사 배치로 되돌리기",()=>{fillDraft=fillDraft.filter(x=>x.type!=="post:"+entry.id);render()}));for(const control of actions.querySelectorAll("button,input,select"))control.disabled=true;row.draggable=false}
+    if(placed){row.append(node("small",String(placed.page+1).padStart(2,"0")+" 지면 · "+(placed.side==="left"?"왼쪽":"오른쪽")+" 소형 배치"),button("기본 기사 배치로 되돌리기",()=>{fillDraft=fillDraft.filter(x=>x.type!=="post:"+entry.id);follow(entry.id)}));for(const control of actions.querySelectorAll("button,input,select"))control.disabled=true;row.draggable=false}
     row.append(button("기사 수정",()=>openApp("edit:"+entry.id)));
    }
    list.append(row)
-  });refreshPreview()
+  });
+  listInfo.textContent=count+"개 기사";
+  if(!count&&draft.length)list.append(node("p",query?"검색 결과가 없습니다.":scope==="hidden"?"숨긴 기사가 없습니다.":"이 지면에 편집할 기사가 없습니다.","ws-status"));
+  list.scrollTop=scroll;
  }
+ function render(){refreshPreview();renderList()}
  render();
  const updated=()=>{if(!root.isConnected||!list.isConnected){window.removeEventListener("marine:records-refreshed",updated);return}records.clear();for(const p of window.MarineExtras.newsLayoutEntries(newsPosts()))records.set(p.id,p);draft=draft.filter(x=>records.has(x.id));for(const entry of initial())if(!draft.some(x=>x.id===entry.id))draft.push(entry);render()};
  window.addEventListener("marine:records-refreshed",updated);
